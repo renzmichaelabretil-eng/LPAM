@@ -20,30 +20,148 @@ document.querySelectorAll('[data-password-toggle]').forEach(button => button.add
     button.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
 }));
 
+const soundtrackButton = document.querySelector('[data-soundtrack-toggle]');
+if (soundtrackButton) {
+    const soundtrack = document.getElementById(soundtrackButton.getAttribute('aria-controls'));
+    const updateSoundtrackButton = () => {
+        const playing = !soundtrack.paused && !soundtrack.ended;
+        const label = playing ? 'Pause official meet soundtrack' : 'Play official meet soundtrack';
+        soundtrackButton.classList.toggle('is-playing', playing);
+        soundtrackButton.setAttribute('aria-label', label);
+        soundtrackButton.title = label;
+    };
+    const playSoundtrack = () => soundtrack.play().catch(updateSoundtrackButton);
+    ['playing', 'pause', 'ended', 'error'].forEach(event => soundtrack.addEventListener(event, updateSoundtrackButton));
+    soundtrackButton.addEventListener('click', () => {
+        if (soundtrack.paused || soundtrack.ended) playSoundtrack();
+        else soundtrack.pause();
+    });
+    soundtrackButton.hidden = false;
+    playSoundtrack();
+}
+
+const resultEntry = document.querySelector('[data-result-entry]');
+if (resultEntry) {
+    const errorNotice = resultEntry.querySelector('[data-result-error]');
+    const submitButtons = resultEntry.querySelectorAll('button[name="action"]');
+    resultEntry.querySelectorAll('.photo-capture').forEach(panel => {
+        const inputs = [...panel.querySelectorAll('input[type="file"]')];
+        const fileName = panel.querySelector('[data-result-photo-name]');
+        inputs.forEach(input => input.addEventListener('change', () => {
+            if (input.files.length) {
+                inputs.filter(other => other !== input).forEach(other => { other.value = ''; });
+            }
+            const selected = inputs.find(other => other.files.length);
+            fileName.textContent = selected ? selected.files[0].name : 'JPG, PNG, or WebP';
+        }));
+    });
+    resultEntry.addEventListener('submit', async event => {
+        if (!event.submitter) return;
+        event.preventDefault();
+        const data = new FormData(resultEntry);
+        data.set('action', event.submitter.value);
+        errorNotice.hidden = true;
+        submitButtons.forEach(button => { button.disabled = true; });
+        try {
+            const response = await fetch(resultEntry.getAttribute('action') || window.location.href, {
+                method: 'POST',
+                headers: { Accept: 'application/json' },
+                body: data,
+            });
+            if (!response.headers.get('Content-Type')?.includes('application/json')) {
+                if (response.status === 413) throw new Error('The photos exceed the upload limit. Choose smaller photos and try again.');
+                if (response.status === 403 || response.redirected) throw new Error('Your session or access has changed. Sign in again in another tab before retrying.');
+                throw new Error('The server did not return a save confirmation. Check the results desk before retrying.');
+            }
+            const result = await response.json();
+            if (response.ok && result.redirect) {
+                window.location.assign(result.redirect);
+                return;
+            }
+            throw new Error(result.error || 'The result could not be saved. Please try again.');
+        } catch (error) {
+            errorNotice.textContent = error instanceof TypeError
+                ? 'The connection was interrupted. Your entries are still here. Check the results desk before retrying.'
+                : error.message;
+            errorNotice.hidden = false;
+            errorNotice.scrollIntoView({ block: 'nearest' });
+            submitButtons.forEach(button => { button.disabled = false; });
+        }
+    });
+}
+
 // Reusable administrator CRUD dialogs.
 const administratorModal = document.getElementById('administrator-modal');
 const deleteAdministratorModal = document.getElementById('delete-administrator-modal');
 document.querySelectorAll('[data-modal-close]').forEach(button => button.addEventListener('click', () => button.closest('dialog')?.close()));
 
-// Public result photo details modal.
+const winnerDetailsModal = document.getElementById('winner-details-modal');
+if (winnerDetailsModal) {
+    const title = winnerDetailsModal.querySelector('#winner-details-title');
+    const medal = winnerDetailsModal.querySelector('[data-winner-medal-label]');
+    const fields = winnerDetailsModal.querySelectorAll('[data-winner-field]');
+    const photo = winnerDetailsModal.querySelector('[data-winner-photo]');
+    const thumbnail = photo.querySelector('img');
+    document.querySelectorAll('[data-winner-details]').forEach(button => {
+        button.addEventListener('click', () => {
+            const details = JSON.parse(button.dataset.winnerDetails);
+            winnerDetailsModal.dataset.medal = details.medal;
+            title.textContent = details.name;
+            medal.textContent = details.medalLabel;
+            fields.forEach(row => {
+                const value = details[row.dataset.winnerField];
+                row.hidden = !value;
+                const detail = row.querySelector('dd');
+                if (Array.isArray(value)) {
+                    const list = document.createElement('ul');
+                    list.className = 'winner-athletes';
+                    value.forEach(name => {
+                        const item = document.createElement('li');
+                        item.textContent = name;
+                        list.append(item);
+                    });
+                    detail.replaceChildren(list);
+                } else {
+                    detail.textContent = value ?? '';
+                }
+            });
+            photo.hidden = !details.photo;
+            if (details.photo) {
+                photo.href = details.photo;
+                thumbnail.src = details.photo;
+                thumbnail.alt = `Photo of ${details.name}`;
+            } else {
+                photo.removeAttribute('href');
+                thumbnail.removeAttribute('src');
+            }
+            winnerDetailsModal.showModal();
+        });
+    });
+    winnerDetailsModal.addEventListener('click', event => {
+        if (event.target !== winnerDetailsModal) return;
+        const bounds = winnerDetailsModal.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX > bounds.right
+            || event.clientY < bounds.top || event.clientY > bounds.bottom) winnerDetailsModal.close();
+    });
+}
+
+// Public winner photo viewer.
 const resultPhotoModal = document.getElementById('result-photo-modal');
-document.querySelectorAll('[data-result-photo]').forEach(button => button.addEventListener('click', () => {
-    if (!resultPhotoModal) return;
-    const set = (selector, value) => { const el = resultPhotoModal.querySelector(selector); if (el) el.textContent = value || '—'; };
+if (resultPhotoModal && typeof resultPhotoModal.showModal === 'function') {
     const image = resultPhotoModal.querySelector('#result-modal-image');
-    image.src = button.dataset.image;
-    image.alt = button.dataset.player || 'Winner';
-    set('#result-modal-medal', `${button.dataset.medal} medal`);
-    set('#result-modal-title', button.dataset.player);
-    set('#result-modal-team', button.dataset.team);
-    set('#result-modal-event', button.dataset.event);
-    set('#result-modal-sport', button.dataset.sport);
-    set('#result-modal-venue', button.dataset.venue);
-    resultPhotoModal.showModal();
-}));
-resultPhotoModal?.addEventListener('click', event => {
-    if (event.target === resultPhotoModal) resultPhotoModal.close();
-});
+    document.querySelectorAll('[data-result-photo]').forEach(link => {
+        link.addEventListener('click', event => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            image.src = link.href;
+            image.alt = link.querySelector('img').alt;
+            resultPhotoModal.showModal();
+        });
+    });
+    resultPhotoModal.addEventListener('click', event => {
+        if (event.target === resultPhotoModal) resultPhotoModal.close();
+    });
+}
 
 // Search, paging, and show/hide controls for public content lists.
 document.querySelectorAll('[data-content-controls]').forEach(controls => {
@@ -92,6 +210,16 @@ document.querySelectorAll('[data-content-controls]').forEach(controls => {
     toggle?.addEventListener('click', () => { open = !open; render(); });
     render();
 });
+const administratorRole = administratorModal?.querySelector('#administrator-role');
+const administratorSport = administratorModal?.querySelector('#administrator-sport');
+const administratorArea = administratorModal?.querySelector('#administrator-area');
+const applyAdministratorRole = () => {
+    const role = administratorRole.value;
+    administratorSport.required = role === 'sport_admin';
+    administratorArea.required = role === 'area_coordinator';
+};
+administratorRole?.addEventListener('change', applyAdministratorRole);
+
 document.querySelectorAll('[data-admin-modal]').forEach(button => button.addEventListener('click', () => {
     if (!administratorModal) return;
     const edit = button.dataset.adminModal === 'edit';
@@ -99,10 +227,10 @@ document.querySelectorAll('[data-admin-modal]').forEach(button => button.addEven
     administratorModal.querySelector('#administrator-id').value = edit ? button.dataset.id : '';
     administratorModal.querySelector('#administrator-name').value = edit ? button.dataset.name : '';
     administratorModal.querySelector('#administrator-email').value = edit ? button.dataset.email : '';
-    administratorModal.querySelector('#administrator-role').value = edit ? button.dataset.role : 'sport_admin';
-    administratorModal.querySelector('#administrator-sport').value = edit ? button.dataset.sport : '';
-    const areaSelect = administratorModal.querySelector('#administrator-area');
-    if (areaSelect) areaSelect.value = edit ? (button.dataset.area || '') : '';
+    administratorRole.value = edit ? button.dataset.role : 'sport_admin';
+    administratorSport.value = edit ? button.dataset.sport : '';
+    if (administratorArea) administratorArea.value = edit ? (button.dataset.area || '') : '';
+    applyAdministratorRole();
     const password = administratorModal.querySelector('#administrator-password');
     password.value = '';
     password.type = 'password';
@@ -146,6 +274,10 @@ const eventModal = document.getElementById('event-modal');
 document.querySelectorAll('[data-event-modal]').forEach(button => button.addEventListener('click', () => {
     if (!eventModal) return;
     const edit = button.dataset.eventModal === 'edit';
+    const form = eventModal.querySelector('form');
+    const status = form.elements.namedItem('status');
+    status.querySelector('[data-existing-event-status]')?.remove();
+    form.reset();
     eventModal.querySelector('#event-action').value = edit ? 'update_event' : 'event';
     eventModal.querySelector('#event-id').value = edit ? button.dataset.id : '';
     eventModal.querySelector('#event-sport').value = edit ? button.dataset.sport : '';
@@ -153,6 +285,19 @@ document.querySelectorAll('[data-event-modal]').forEach(button => button.addEven
     eventModal.querySelector('#event-division').value = edit ? button.dataset.division : '';
     eventModal.querySelector('#event-venue').value = edit ? button.dataset.venue : '';
     eventModal.querySelector('#event-scheduled').value = edit ? button.dataset.scheduled : '';
+    if (edit) {
+        const settings = JSON.parse(button.dataset.eventSettings || '{}');
+        if (settings.status && !Array.from(status.options).some(option => option.value === settings.status)) {
+            const currentStatus = new Option(settings.status, settings.status);
+            currentStatus.hidden = true;
+            currentStatus.dataset.existingEventStatus = '';
+            status.add(currentStatus);
+        }
+        Object.entries(settings).forEach(([name, value]) => {
+            const field = form.elements.namedItem(name);
+            if (field) field.value = name === 'registration_deadline' && value ? value.replace(' ', 'T').slice(0, 16) : (value ?? '');
+        });
+    }
     eventModal.querySelector('#event-kicker').textContent = edit ? 'Event settings' : 'New event';
     eventModal.querySelector('#event-title').textContent = edit ? 'Edit event' : 'Add event';
     eventModal.querySelector('#event-submit').textContent = edit ? 'Save changes' : 'Add event';
@@ -193,7 +338,6 @@ document.querySelectorAll('[data-entry-modal]').forEach(button => button.addEven
     entryModal.showModal();
 }));
 
-// Games countdown: switches to a live message automatically once the meet starts.
 const navToggle = document.querySelector('.nav-toggle');
 const siteNavigation = document.getElementById('site-navigation');
 if (navToggle && siteNavigation) {
@@ -211,24 +355,39 @@ if (navToggle && siteNavigation) {
     }));
 }
 
-// Games countdown: switches to a live message automatically once the meet starts.
+const liveResultsBadge = document.querySelector('[data-live-start]');
+if (liveResultsBadge) {
+    const liveStart = Date.parse(liveResultsBadge.dataset.liveStart);
+    const liveEnd = Date.parse(liveResultsBadge.dataset.liveEnd);
+    const updateLiveBadge = () => {
+        const now = Date.now();
+        liveResultsBadge.hidden = now < liveStart || now >= liveEnd;
+        if (now < liveEnd) {
+            const nextChange = now < liveStart ? liveStart : liveEnd;
+            setTimeout(updateLiveBadge, Math.min(nextChange - now, 86400000));
+        }
+    };
+    updateLiveBadge();
+}
+
+// The target is midnight in the Philippines, so each day changes at Manila midnight.
 document.querySelectorAll('[data-games-start]').forEach(widget => {
     const start = new Date(widget.dataset.gamesStart).getTime();
+    const dayMs = 24 * 60 * 60 * 1000;
+    const daysValue = widget.querySelector('[data-unit="days"]');
+    const daysLabel = widget.querySelector('[data-days-label]');
     const updateCountdown = () => {
         const remaining = start - Date.now();
         if (remaining <= 0) {
             widget.innerHTML = '<span class="countdown-label">Leyte Provincial Athletic Meet</span><strong>The Games are underway</strong>';
             return;
         }
-        const totalMinutes = Math.floor(remaining / 60000);
-        const values = { days: Math.floor(totalMinutes / 1440), hours: Math.floor(totalMinutes % 1440 / 60), minutes: totalMinutes % 60 };
-        Object.entries(values).forEach(([unit, value]) => {
-            const target = widget.querySelector(`[data-unit="${unit}"]`);
-            if (target) target.textContent = String(value).padStart(2, '0');
-        });
+        const days = Math.ceil(remaining / dayMs);
+        daysValue.textContent = String(days).padStart(2, '0');
+        daysLabel.textContent = days === 1 ? 'Day' : 'Days';
+        setTimeout(updateCountdown, remaining - (days - 1) * dayMs);
     };
     updateCountdown();
-    setInterval(updateCountdown, 30000);
 });
 
 // Count-up animation for leaderboard numbers (skipped when the visitor prefers reduced motion).

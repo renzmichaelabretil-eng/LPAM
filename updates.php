@@ -30,7 +30,14 @@ page_head('About the Meet', 'about');
             <div class="org-branches">
                 <div class="org-node"><b>Technical Adviser</b><div class="org-people"><figure><img src="<?= app_url('assets/team-mary-rose.png') ?>" alt="Mary Rose L. Bollido"><figcaption>Mary Rose L. Bollido<small>OIC ITO / AO II</small></figcaption></figure></div></div>
                 <div class="org-node"><b>Lead Developers</b><div class="org-people"><figure><img src="<?= app_url('assets/team-bradley.png') ?>" alt="Bradley Mark M. Gerarcas"><figcaption>Bradley Mark M. Gerarcas<small>PDO I</small></figcaption></figure><figure><img src="<?= app_url('assets/team-renz.png') ?>" alt="Renz Michael C. Abretil"><figcaption>Renz Michael C. Abretil<small>PDO I</small></figcaption></figure></div></div>
-                <div class="org-node"><b>Quality Assurance Testers</b><div class="org-people"><figure><img src="<?= app_url('assets/team-rojie.png') ?>" alt="Rojie B. Camiller"><figcaption>Rojie B. Camiller<small>AA I</small></figcaption></figure><figure><img src="<?= app_url('assets/team-ceasar.png') ?>" alt="Ceasar Jay Cayanong"><figcaption>Ceasar Jay Cayanong<small>AO II</small></figcaption></figure></div></div>
+                <div class="org-node">
+                    <b>Quality Assurance Testers</b>
+                    <div class="org-people org-testers">
+                        <figure><img src="<?= app_url('assets/team-rojie.png') ?>" alt="Rojie B. Camiller"><figcaption>Rojie B. Camiller<small>AA I</small></figcaption></figure>
+                        <figure><img src="<?= app_url('assets/team-ceasar.png') ?>" alt="Ceasar Jay Cayanong"><figcaption>Ceasar Jay Cayanong<small>AO II</small></figcaption></figure>
+                        <figure><img src="<?= app_url('assets/team-joemer.png') ?>" alt=""><figcaption>Joemer M. Ibañez<small>AO II</small></figcaption></figure>
+                    </div>
+                </div>
             </div>
         </div>
     </article>

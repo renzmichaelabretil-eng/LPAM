@@ -32,6 +32,7 @@ const ICON_PATHS = [
     'wushu'        => '<circle cx="8" cy="4.5" r="2"/><path d="M8 7l3 6-3 7M10 10l7-4M10 10l-5 4M11 13l7 4"/>',
     'trophy'       => '<path d="M8 4h8v6a4 4 0 01-8 0zM8 6H4v1a4 4 0 004 4M16 6h4v1a4 4 0 01-4 4M12 14v4M8 21h8M9.5 18h5"/>',
     'arrow'        => '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    'expand'       => '<path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/>',
     'calendar'     => '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
 ];
 

@@ -1,24 +1,51 @@
 <?php
 require_once __DIR__ . '/db.php';
 
+const STORED_RESULT_PHOTO = 'db';
+const MAX_ATHLETES_PER_MEDAL = 30;
+
+function result_athlete_names(?string $names): array
+{
+    // Previous results stored a single name or a manually entered team name string.
+    return preg_split('/\r?\n/', trim($names ?? ''), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+}
+
+function result_photo_url(?string $photo, int $eventId, string $medal): ?string
+{
+    if (!$photo) return null;
+    return $photo === STORED_RESULT_PHOTO
+        ? app_url('result-photo.php') . '?event=' . $eventId . '&medal=' . $medal
+        : app_url($photo);
+}
+
 /** The authoritative, active delegation roster for medal entry and standings. */
 function delegations(): array
 {
     return db()->query('SELECT id, name FROM delegations WHERE active=1 ORDER BY id')->fetchAll();
 }
 
-/**
- * Faded background logo for an area row on the leaderboards. Matches names like
- * "Area 2-A", "Area IIA" or "Area 5B" to assets/areas/area-2a.webp; returns '' when no logo exists.
- */
-function area_logo_bg(string $name): string
+/** Matches Area 2-A and Area IIA to the same logo and palette key. */
+function area_brand_key(string $name): string
 {
     $key = preg_replace('/[^a-z0-9]/', '', preg_replace('/^\s*area\s*/i', '', strtolower($name)));
     if (preg_match('/^(iv|v|i{1,3})([a-z]?)$/', $key, $m)) {
         $key = ['i' => 1, 'ii' => 2, 'iii' => 3, 'iv' => 4, 'v' => 5][$m[1]] . $m[2];
     }
-    if ($key === '' || !is_file(__DIR__ . "/../assets/areas/area-$key.webp")) return '';
-    return '<img class="team-logo" src="' . app_url("assets/areas/area-$key.webp") . '" alt="" aria-hidden="true" loading="lazy">';
+    return $key;
+}
+
+function area_logo_path(string $name): ?string
+{
+    $key = area_brand_key($name);
+    $path = "assets/areas/area-$key.webp";
+    return $key !== '' && is_file(__DIR__ . '/../' . $path) ? $path : null;
+}
+
+/** Faded background logo for an area row on the leaderboards. */
+function area_logo_bg(string $name): string
+{
+    $path = area_logo_path($name);
+    return $path ? '<img class="team-logo" src="' . app_url($path) . '" alt="" aria-hidden="true" loading="lazy">' : '';
 }
 
 /**
@@ -27,10 +54,7 @@ function area_logo_bg(string $name): string
  */
 function area_brand_class(string $name): string
 {
-    $key = preg_replace('/[^a-z0-9]/', '', preg_replace('/^\s*area\s*/i', '', strtolower($name)));
-    if (preg_match('/^(iv|v|i{1,3})([a-z]?)$/', $key, $m)) {
-        $key = ['i' => 1, 'ii' => 2, 'iii' => 3, 'iv' => 4, 'v' => 5][$m[1]] . $m[2];
-    }
+    $key = area_brand_key($name);
 
     return in_array($key, ['1', '2a', '2b', '3', '4', '5a', '5b'], true)
         ? 'delegation-area-' . $key
@@ -53,13 +77,13 @@ function medal_standings(?int $sportId = null): array
             FROM (
                 SELECT r.gold_team AS team, 1 AS gold, 0 AS silver, 0 AS bronze
                 FROM results r JOIN events e ON e.id=r.event_id
-                WHERE e.status='final' AND r.gold_team IS NOT NULL{$sportFilter}
+                WHERE e.status='final' AND r.publication_state IN ('published','locked') AND r.gold_team IS NOT NULL{$sportFilter}
                 UNION ALL
                 SELECT r.silver_team, 0, 1, 0 FROM results r JOIN events e ON e.id=r.event_id
-                WHERE e.status='final' AND r.silver_team IS NOT NULL{$sportFilter}
+                WHERE e.status='final' AND r.publication_state IN ('published','locked') AND r.silver_team IS NOT NULL{$sportFilter}
                 UNION ALL
                 SELECT r.bronze_team, 0, 0, 1 FROM results r JOIN events e ON e.id=r.event_id
-                WHERE e.status='final' AND r.bronze_team IS NOT NULL{$sportFilter}
+                WHERE e.status='final' AND r.publication_state IN ('published','locked') AND r.bronze_team IS NOT NULL{$sportFilter}
             ) medals GROUP BY team
         ) m ON m.team=d.name
         WHERE d.active=1
@@ -71,5 +95,5 @@ function medal_standings(?int $sportId = null): array
 
 function medal_tally_updated_at(): ?string
 {
-    return db()->query("SELECT MAX(r.updated_at) FROM results r JOIN events e ON e.id=r.event_id WHERE e.status='final'")->fetchColumn() ?: null;
+    return db()->query("SELECT MAX(r.updated_at) FROM results r JOIN events e ON e.id=r.event_id WHERE e.status='final' AND r.publication_state IN ('published','locked')")->fetchColumn() ?: null;
 }

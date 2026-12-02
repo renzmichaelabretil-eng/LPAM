@@ -15,3 +15,6 @@ if (is_file($localConfig)) {
 }
 
 date_default_timezone_set('Asia/Manila');
+
+const MEET_START_AT = '2026-12-05T00:00:00+08:00';
+const MEET_END_AT = '2026-12-10T00:00:00+08:00';

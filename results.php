@@ -4,13 +4,19 @@ require_once __DIR__ . '/includes/layout.php';
 $pdo=db();
 $sports=$pdo->query('SELECT * FROM sports WHERE active=1 ORDER BY name')->fetchAll();
 $id=filter_input(INPUT_GET,'sport',FILTER_VALIDATE_INT);
-$sql='SELECT e.*,s.name sport_name,s.icon,r.gold_team,r.silver_team,r.bronze_team,r.gold_player,r.silver_player,r.bronze_player,r.gold_photo,r.silver_photo,r.bronze_photo FROM events e JOIN sports s ON s.id=e.sport_id LEFT JOIN results r ON r.event_id=e.id';
+$sql="SELECT r.*,e.*,s.name AS sport_name,s.icon FROM events e JOIN sports s ON s.id=e.sport_id
+    LEFT JOIN results r ON r.event_id=e.id AND e.status='final' AND r.publication_state IN ('published','locked')";
 $params=[];
 if($id) {
     $sql.=' WHERE e.sport_id=?';
     $params[]=$id;
 }
-$sql.=' ORDER BY e.scheduled_at DESC,e.name';
+$sql.=" ORDER BY CASE
+    WHEN COALESCE(r.gold_team, '') <> '' THEN 0
+    WHEN e.status IN ('completed', 'final') THEN 1
+    WHEN e.status = 'ongoing' THEN 2
+    ELSE 3
+END, e.scheduled_at DESC, e.name, e.id";
 $stmt=$pdo->prepare($sql);
 $stmt->execute($params);
 $events=$stmt->fetchAll();
@@ -33,7 +39,7 @@ page_head('Event Results','results');
 <?= sport_icon($sport['name'],$sport['icon'],16) ?><?= htmlspecialchars($sport['name']) ?></a>
 <?php endforeach;
 ?></div>
-<div class="content-tools" data-content-controls data-target="#results-list" data-item=".event-card" data-page-size="8"><label class="content-search"><span>Search results</span><input type="search" placeholder="Event, sport, athlete, or area"></label><button type="button" class="btn" data-search-button>Search</button><button type="button" class="btn secondary" data-list-toggle data-label="results" aria-expanded="true">Hide results</button><p class="content-count" data-content-count></p></div>
+<div class="content-tools" data-content-controls data-target="#results-list" data-item=".event-card" data-page-size="8"><label class="content-search"><span>Search results</span><input type="search" placeholder="Event, sport, Area, athlete, or coach"></label><button type="button" class="btn" data-search-button>Search</button><button type="button" class="btn secondary" data-list-toggle data-label="results" aria-expanded="true">Hide results</button><p class="content-count" data-content-count></p></div>
 <?php if ($selectedSport): ?>
 <section class="sport-leaderboard">
 <div class="section-heading"><div><h2 class="section-title"><?= sport_icon($selectedSport['name'],$selectedSport['icon'],24) ?> <?= htmlspecialchars($selectedSport['name']) ?> Medal Standing</h2><p class="tally-note">Final / verified events only</p></div></div>
@@ -45,39 +51,94 @@ page_head('Event Results','results');
 <div class="updates" id="results-list">
 <?php if(!$events): ?><div class="update-card">No events match this selection.</div>
 <?php endif;
-foreach($events as $e): ?><article class="update-card event-card">
-<span class="status
-<?= $e['status'] ?>">
-<?= $e['status'] ?></span>
-<h3>
-<span class="title-ic"><?= sport_icon($e['sport_name'],$e['icon'],20) ?></span><?= htmlspecialchars($e['name']) ?></h3>
-<small>
-<?= htmlspecialchars($e['sport_name']) ?>·
-<?= htmlspecialchars($e['division']) ?>·
-<?= $e['scheduled_at'] ? date('M j, g:i A',strtotime($e['scheduled_at'])) : 'Schedule TBA' ?><?= $e['venue'] ? ' · ' . htmlspecialchars($e['venue']) : '' ?></small>
-<?php if($e['gold_team']): ?><div class="winners">
-<?php foreach (['gold' => 'Gold', 'silver' => 'Silver', 'bronze' => 'Bronze'] as $medal => $label): $team = $e[$medal . '_team']; $player = $e[$medal . '_player']; $photo = $e[$medal . '_photo']; ?>
-<span class="winner">
-<?php if ($photo): ?><button class="athlete-photo-trigger" type="button" data-result-photo data-image="<?= htmlspecialchars(app_url($photo), ENT_QUOTES) ?>" data-player="<?= htmlspecialchars($player ?: $team, ENT_QUOTES) ?>" data-team="<?= htmlspecialchars($team, ENT_QUOTES) ?>" data-medal="<?= $label ?>" data-event="<?= htmlspecialchars($e['name'], ENT_QUOTES) ?>" data-sport="<?= htmlspecialchars($e['sport_name'], ENT_QUOTES) ?>" data-venue="<?= htmlspecialchars($e['venue'] ?: 'Venue to be announced', ENT_QUOTES) ?>" aria-label="View <?= htmlspecialchars($player ?: $team) ?> details"><img class="athlete-photo" src="<?= app_url($photo) ?>" alt=""></button><?php endif; ?>
-<strong><?= medal_icon($medal,20) ?> <?= $label ?></strong>
-<?= htmlspecialchars($team) ?><?= $player ? ' · ' . htmlspecialchars($player) : '' ?></span>
+foreach ($events as $e):
+    $hasWinners = !empty($e['gold_team']);
+    $schedule = $e['scheduled_at'] ? date('M j, g:i A', strtotime($e['scheduled_at'])) : 'Schedule TBA';
+    $eventDetails = array_filter([
+        $e['sport_name'],
+        $schedule,
+        $e['venue'],
+    ]);
+?>
+<article class="update-card event-card<?= $hasWinners ? ' has-published-winners' : '' ?>">
+    <header class="event-card-header">
+        <div>
+            <h3><span class="title-ic"><?= sport_icon($e['sport_name'], $e['icon'], 22) ?></span><?= htmlspecialchars($e['name']) ?></h3>
+            <p><?= htmlspecialchars(implode(' · ', $eventDetails)) ?></p>
+        </div>
+        <span class="status <?= htmlspecialchars($e['status']) ?>"><?= $hasWinners ? 'Winners declared' : htmlspecialchars($e['status']) ?></span>
+    </header>
+    <?php render_event_classification($e); ?>
+    <?php if ($hasWinners): ?>
+        <ul class="winners" aria-label="Medal winners" role="list">
+        <?php foreach (['gold' => 'Gold', 'silver' => 'Silver', 'bronze' => 'Bronze'] as $medal => $label):
+            $team = $e[$medal . '_team'] ?? '';
+            $athletes = result_athlete_names($e[$medal . '_player']);
+            $isTeam = count($athletes) > 1;
+            $coach = $e[$medal . '_coach'];
+            $name = ($isTeam ? $team : ($athletes[0] ?? $team)) ?: 'Winner details pending';
+            $medalLabel = $label . ($isTeam ? ' medal team' : ' medalist');
+            $photo = result_photo_url($e[$medal . '_photo'], (int)$e['id'], $medal);
+            $details = [
+                'medal' => $medal, 'medalLabel' => $medalLabel, 'name' => $name, 'athletes' => $isTeam ? $athletes : null,
+                'area' => $team, 'coach' => $coach, 'photo' => $photo,
+                'event' => $e['name'], 'sport' => $e['sport_name'], 'division' => $e['division'],
+                'schedule' => $schedule, 'venue' => $e['venue'],
+            ];
+        ?>
+            <li class="winner winner-<?= $medal ?>">
+                <div class="winner-copy">
+                    <span class="winner-medal"><?= medal_icon($medal, 26) ?> <?= $medalLabel ?></span>
+                    <h4><?= htmlspecialchars($name) ?></h4>
+                    <?php if ($isTeam): ?>
+                        <ul class="winner-athletes" aria-label="Winning athletes">
+                            <?php foreach ($athletes as $athlete): ?><li><?= htmlspecialchars($athlete) ?></li><?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                    <?php if ((!$isTeam && $athletes && $team) || $coach): ?>
+                        <dl class="winner-details">
+                            <?php if (!$isTeam && $athletes && $team): ?><div><dt>Area</dt><dd><?= htmlspecialchars($team) ?></dd></div><?php endif; ?>
+                            <?php if ($coach): ?><div><dt>Coach</dt><dd><?= htmlspecialchars($coach) ?></dd></div><?php endif; ?>
+                        </dl>
+                    <?php endif; ?>
+                    <button class="winner-details-trigger" type="button" data-winner-details="<?= htmlspecialchars(json_encode($details, JSON_INVALID_UTF8_SUBSTITUTE)) ?>" aria-haspopup="dialog" aria-label="View <?= htmlspecialchars(strtolower($medalLabel) . ' details for ' . $name) ?>">View details</button>
+                </div>
+                <?php if ($photo): ?>
+                    <a class="athlete-photo-trigger" href="<?= htmlspecialchars($photo) ?>" data-result-photo aria-label="Enlarge photo of <?= htmlspecialchars($name) ?>" aria-haspopup="dialog">
+                        <img class="athlete-photo" src="<?= htmlspecialchars($photo) ?>" alt="<?= htmlspecialchars('Photo of ' . $name) ?>" width="96" height="96" loading="lazy">
+                        <span class="athlete-photo-expand"><?= icon('expand', 15) ?></span>
+                    </a>
+                <?php endif; ?>
+            </li>
+        <?php endforeach; ?>
+        </ul>
+    <?php else: ?>
+        <p class="event-result-pending">Results pending verification</p>
+    <?php endif; ?>
+</article>
 <?php endforeach; ?>
 </div>
-<?php else: ?><div class="winners">
-<span class="winner">Results pending verification</span>
-</div>
-<?php endif;
-?></article>
-<?php endforeach;
-?></div>
-<dialog class="result-modal" id="result-photo-modal" aria-labelledby="result-modal-title">
-<section class="result-modal-card">
-<button class="result-modal-close" type="button" data-modal-close aria-label="Close winner details">×</button>
-<img id="result-modal-image" class="result-modal-image" src="" alt="">
-<div class="result-modal-copy"><span id="result-modal-medal" class="result-modal-medal"></span><h2 id="result-modal-title"></h2><p id="result-modal-team"></p></div>
-<dl class="result-modal-details"><div><dt>Event</dt><dd id="result-modal-event"></dd></div><div><dt>Sport</dt><dd id="result-modal-sport"></dd></div><div><dt>Venue</dt><dd id="result-modal-venue"></dd></div></dl>
-<button class="btn result-modal-done" type="button" data-modal-close>Close details</button>
-</section>
+<dialog class="result-details-modal" id="winner-details-modal" aria-labelledby="winner-details-title">
+    <button class="result-modal-close" type="button" data-modal-close aria-label="Close winner details" autofocus>×</button>
+    <div class="result-details-heading">
+        <div>
+            <span class="result-details-medal" data-winner-medal-label></span>
+            <h2 id="winner-details-title"></h2>
+        </div>
+        <a class="athlete-photo-trigger" data-winner-photo data-result-photo aria-haspopup="dialog" aria-label="Enlarge winner photo" hidden>
+            <img class="athlete-photo" alt="" width="96" height="96">
+            <span class="athlete-photo-expand"><?= icon('expand', 15) ?></span>
+        </a>
+    </div>
+    <dl class="result-details-list">
+        <?php foreach (['area' => 'Area', 'athletes' => 'Athletes', 'coach' => 'Coach', 'event' => 'Event', 'sport' => 'Sport', 'division' => 'Division', 'schedule' => 'Schedule', 'venue' => 'Venue'] as $field => $label): ?>
+            <div data-winner-field="<?= $field ?>"><dt><?= $label ?></dt><dd></dd></div>
+        <?php endforeach; ?>
+    </dl>
+</dialog>
+<dialog class="result-modal" id="result-photo-modal" aria-label="Winner photo">
+    <button class="result-modal-close" type="button" data-modal-close aria-label="Close photo" autofocus>×</button>
+    <img id="result-modal-image" class="result-modal-image" alt="">
 </dialog>
 <?php page_foot();
 ?>

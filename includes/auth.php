@@ -31,6 +31,21 @@ function is_area_coordinator(): bool {
 function is_technical_official(): bool {
     return has_role('technical_official');
 }
+function can_access_results_desk(): bool {
+    return has_role('super_admin', 'sport_admin', 'area_coordinator', 'technical_official');
+}
+function assigned_sport_ids(PDO $pdo, array $admin): array {
+    $stmt = $pdo->prepare('SELECT sport_id FROM admin_sports WHERE admin_id=?');
+    $stmt->execute([$admin['id']]);
+    $ids = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    return $ids ?: array_filter([(int)($admin['sport_id'] ?? 0)]);
+}
+function result_sport_scope(PDO $pdo, array $admin): ?array {
+    if (in_array($admin['role'], ['super_admin', 'area_coordinator'], true)) {
+        return null;
+    }
+    return assigned_sport_ids($pdo, $admin);
+}
 function require_role(string ...$roles): void {
     require_admin();
     if (!has_role(...$roles)) {

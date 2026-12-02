@@ -1,129 +1,245 @@
-<?php require_once __DIR__ . '/../includes/db.php';
-require_once __DIR__ . '/../includes/medals.php';
-require_once __DIR__ . '/../includes/auth.php';
+<?php
+require_once __DIR__ . '/../includes/layout.php';
+
 require_admin();
-$admin=current_admin();
-$pdo=db();
-$id=filter_input(INPUT_GET,'id',FILTER_VALIDATE_INT);
-$stmt=$pdo->prepare('SELECT e.*,s.name sport_name,s.icon,r.gold_team,r.silver_team,r.bronze_team,r.gold_player,r.silver_player,r.bronze_player,r.gold_photo,r.silver_photo,r.bronze_photo FROM events e JOIN sports s ON s.id=e.sport_id LEFT JOIN results r ON r.event_id=e.id WHERE e.id=?');
-$stmt->execute([$id]);
-$event=$stmt->fetch();
-if(!$event || ($admin['role']==='sport_admin' && (int)$event['sport_id']!==(int)$admin['sport_id'])) {
+if (!can_access_results_desk()) {
     http_response_code(403);
-    exit('You do not have permission to edit this event.');
+    exit('You do not have access to the results desk.');
 }
-$delegations=delegations();
-$delegationNames=array_column($delegations, 'name');
-$isVerified = $event['status'] === 'final' && !empty($event['gold_team']);
-$correctionMode = $isVerified && ($_GET['correct'] ?? '') === '1';
-if($_SERVER['REQUEST_METHOD']==='POST') {
-    require_csrf();
-    if ($isVerified && ($_POST['confirm_verified_correction'] ?? '') !== '1') {
-        flash('error', 'Verified results are locked. Choose “Correct verified result” before saving a correction.');
-        header('Location: event.php?id='.$id);
-        exit;
+
+$admin = current_admin();
+$id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT) ?: 0;
+$isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
+$wantsJson = $isPost && ($_SERVER['HTTP_ACCEPT'] ?? '') === 'application/json';
+if ($isPost && !$_POST && !$_FILES && !empty($_SERVER['CONTENT_LENGTH'])) {
+    http_response_code(413);
+    exit('The photos exceed the upload limit. Choose smaller photos and try again.');
+}
+if ($isPost) require_csrf();
+
+$workflowFile = __DIR__ . '/../includes/result_workflow.php';
+if (!is_readable($workflowFile)) {
+    error_log('LPAM winner entry: includes/result_workflow.php is missing or unreadable.');
+    http_response_code(503);
+    exit('Winner entry is unavailable because includes/result_workflow.php is missing or unreadable. Upload it to the includes folder beside the admin folder.');
+}
+
+try {
+    require_once $workflowFile;
+    $pdo = db();
+    $scope = result_sport_scope($pdo, $admin);
+    $event = load_result_event($pdo, $id);
+    if (!$event || ($scope !== null && !in_array((int)$event['sport_id'], $scope, true))) {
+        http_response_code(403);
+        exit('You do not have permission to edit this event.');
     }
-    $gold=trim($_POST['gold_team']??'');
-    $silver=trim($_POST['silver_team']??'');
-    $bronze=trim($_POST['bronze_team']??'');
-    $goldPlayer=trim($_POST['gold_player']??'');
-    $silverPlayer=trim($_POST['silver_player']??'');
-    $bronzePlayer=trim($_POST['bronze_player']??'');
-    $status=in_array($_POST['status']??'', ['upcoming','ongoing','final'],true)?$_POST['status']:'upcoming';
-    if($gold===''||$silver===''||$bronze==='') {
-        flash('error','Gold, silver, and bronze winners are all required before publishing.');
-        header('Location: event.php?id='.$id);
-        exit;
+    if (!array_key_exists('publication_state', $event) || !array_key_exists('revision', $event) || !array_key_exists('gold_coach', $event)) {
+        error_log('LPAM winner entry: required columns from 2026-11-28-result-workflow.sql are missing.');
+        http_response_code(503);
+        exit('Winner entry is unavailable. The database is missing columns from the 2026-11-28 results workflow migration.');
     }
-    if ($status !== 'final') {
-        flash('error','Set the event to Final / Verified before its medals can affect the official tally.');
-        header('Location: event.php?id='.$id);
-        exit;
+    $areaNames = array_column(delegations(), 'name');
+} catch (Throwable $exception) {
+    error_log('LPAM winner entry: ' . $exception->getMessage());
+    http_response_code(503);
+    exit('Winner entry could not load. Ask the site administrator to check the PHP error log for “LPAM winner entry”.');
+}
+
+$medals = ['gold' => 'Gold', 'silver' => 'Silver', 'bronze' => 'Bronze'];
+$athletesPerMedal = (int)$event['athletes_per_medal'];
+$state = $event['publication_state'];
+$correctionMode = $state === 'published' && ($_GET['correct'] ?? '') === '1';
+$isPublished = in_array($state, ['published', 'locked'], true);
+$isArchived = $event['archived_at'] !== null || $event['status'] === 'archived';
+$canEdit = !$isArchived && (!$isPublished || $correctionMode);
+$values = $event;
+$athletes = [];
+foreach ($medals as $medal => $label) {
+    $athletes[$medal] = result_athlete_names($event[$medal . '_player']);
+}
+$confirmed = false;
+$error = '';
+
+if ($isPost) {
+    $action = $_POST['action'] ?? '';
+    $confirmed = ($_POST['confirm_final'] ?? '') === '1';
+    foreach ($medals as $medal => $label) {
+        foreach (['team', 'coach'] as $field) {
+            $key = $medal . '_' . $field;
+            $values[$key] = is_string($_POST[$key] ?? null) ? $_POST[$key] : '';
+        }
+        $submitted = (array)($_POST[$medal . '_player'] ?? []);
+        $athletes[$medal] = array_map(
+            fn($name) => is_string($name) ? $name : '',
+            array_slice(array_values($submitted), 0, MAX_ATHLETES_PER_MEDAL + 1)
+        );
     }
-    if (!in_array($gold, $delegationNames, true) || !in_array($silver, $delegationNames, true) || !in_array($bronze, $delegationNames, true)) {
-        flash('error','Choose winners from the official Area delegation list.');
-        header('Location: event.php?id='.$id);
-        exit;
-    }
-    if (count(array_unique([$gold, $silver, $bronze])) !== 3) {
-        flash('error','A delegation can receive only one medal for an event.');
-        header('Location: event.php?id='.$id);
-        exit;
-    }
-    $pdo->beginTransaction();
+
     try {
-        $pdo->prepare('UPDATE events SET status=? WHERE id=?')->execute([$status,$id]);
-        $photos=[];
-        foreach (['gold','silver','bronze'] as $medal) {
-            $photos[$medal] = $event[$medal . '_photo'] ?? null;
-            if (!empty($_POST[$medal . '_remove_photo'])) {
-                $photos[$medal] = null;
+        if (!$canEdit) throw new DomainException('This result is locked or the event has been archived.');
+        if (!in_array($action, $correctionMode ? ['correct'] : ['draft', 'publish'], true)) {
+            throw new DomainException('Choose an available result action.');
+        }
+        if ($action !== 'draft' && !$confirmed) {
+            throw new DomainException('Review the final submission warning and confirm before saving.');
+        }
+        if (($_POST['athletes_per_medal'] ?? (string)$athletesPerMedal) !== (string)$athletesPerMedal) {
+            throw new DomainException('The required number of athletes changed. Open the event again to review its settings.');
+        }
+
+        $data = [];
+        $photos = [];
+        foreach ($medals as $medal => $label) {
+            $team = trim($values[$medal . '_team']);
+            if ($team === '' && $action !== 'draft') {
+                throw new DomainException('Select an Area for the ' . strtolower($label) . ' medal.');
             }
-            $upload = null;
-            foreach (['camera', 'photo'] as $source) {
-                if (!empty($_FILES[$medal . '_' . $source]['tmp_name'])) {
-                    $upload = $_FILES[$medal . '_' . $source];
-                    break;
+            if ($team !== '' && !in_array($team, $areaNames, true)) {
+                throw new DomainException('Select an official Area for the ' . strtolower($label) . ' medal.');
+            }
+            $data[$medal . '_team'] = $team === '' ? null : $team;
+            $names = array_values(array_filter(array_map('trim', $athletes[$medal]), fn($name) => $name !== ''));
+            if (count($names) > $athletesPerMedal || ($action !== 'draft' && $athletesPerMedal > 1 && count($names) !== $athletesPerMedal)) {
+                throw new DomainException("Enter $athletesPerMedal athlete names for the $label medal.");
+            }
+            foreach ($names as $name) {
+                if (mb_strlen($name) > 150 || preg_match('/\R/u', $name)) {
+                    throw new DomainException("Each $label athlete name must fit on one line and be 150 characters or fewer.");
                 }
             }
-            if ($upload) {
-                $extension = strtolower(pathinfo($upload['name'], PATHINFO_EXTENSION));
-                if (!in_array($extension, ['jpg','jpeg','png','webp'], true)) throw new RuntimeException('Photos must be JPG, PNG, or WebP.');
-                $folder = __DIR__ . '/../assets/uploads/athletes';
-                if (!is_dir($folder)) mkdir($folder, 0755, true);
-                $filename = $medal . '-' . $id . '-' . time() . '.' . $extension;
-                if (!move_uploaded_file($upload['tmp_name'], $folder . '/' . $filename)) throw new RuntimeException('Could not save the uploaded photo. Please try again.');
-                $photos[$medal] = 'assets/uploads/athletes/' . $filename;
+            $data[$medal . '_player'] = implode("\n", $names);
+            $data[$medal . '_coach'] = trim($values[$medal . '_coach']);
+            if (mb_strlen($data[$medal . '_coach']) > 150) {
+                throw new DomainException("The $label coach name must be 150 characters or fewer.");
             }
+            $photos[$medal] = read_result_photo_upload($medal, $label);
+            $data[$medal . '_photo'] = $event[$medal . '_photo'];
+            if (($_POST[$medal . '_remove_photo'] ?? '') === '1') $data[$medal . '_photo'] = null;
+            if ($photos[$medal]) $data[$medal . '_photo'] = STORED_RESULT_PHOTO;
         }
-        $previous = $event['gold_team'] ? ['gold_team'=>$event['gold_team'], 'silver_team'=>$event['silver_team'], 'bronze_team'=>$event['bronze_team'], 'gold_player'=>$event['gold_player'], 'silver_player'=>$event['silver_player'], 'bronze_player'=>$event['bronze_player']] : null;
-        $current = ['gold_team'=>$gold, 'silver_team'=>$silver, 'bronze_team'=>$bronze, 'gold_player'=>$goldPlayer, 'silver_player'=>$silverPlayer, 'bronze_player'=>$bronzePlayer];
-        $pdo->prepare('INSERT INTO results(event_id,gold_team,silver_team,bronze_team,gold_player,silver_player,bronze_player,gold_photo,silver_photo,bronze_photo,submitted_by) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE gold_team=VALUES(gold_team),silver_team=VALUES(silver_team),bronze_team=VALUES(bronze_team),gold_player=VALUES(gold_player),silver_player=VALUES(silver_player),bronze_player=VALUES(bronze_player),gold_photo=VALUES(gold_photo),silver_photo=VALUES(silver_photo),bronze_photo=VALUES(bronze_photo),submitted_by=VALUES(submitted_by)')->execute([$id,$gold,$silver,$bronze,$goldPlayer,$silverPlayer,$bronzePlayer,$photos['gold'],$photos['silver'],$photos['bronze'],$admin['id']]);
-        $pdo->prepare('INSERT INTO result_audits(event_id,admin_id,action,previous_result,new_result) VALUES(?,?,?,?,?)')->execute([$id,$admin['id'],$previous ? 'corrected' : 'published',$previous ? json_encode($previous) : null,json_encode($current)]);
-        $pdo->commit();
-        flash('success','Medal winners published to the public tracker.');
-        header('Location: index.php');
+
+        save_result($pdo, $id, $admin, $scope, $event, $_POST['revision'] ?? '', $action, $data, $photos);
+        flash('success', match ($action) {
+            'draft' => 'Result draft saved. You can continue editing it from the results desk.',
+            'correct' => 'Correction published. This result is now permanently locked.',
+            'publish' => 'Medal winners published. One correction is available.',
+        });
+        if ($wantsJson) {
+            header('Content-Type: application/json');
+            echo json_encode(['redirect' => 'index.php']);
+        } else {
+            header('Location: index.php', true, 303);
+        }
+        exit;
+    } catch (DomainException $exception) {
+        $error = $exception->getMessage();
+    } catch (Throwable $exception) {
+        error_log((string)$exception);
+        $error = 'The result could not be saved. Your entries are still here. Please try again.';
+    }
+    http_response_code(422);
+    if ($wantsJson) {
+        header('Content-Type: application/json');
+        echo json_encode(['error' => $error]);
         exit;
     }
-    catch(Throwable $e) {
-        $pdo->rollBack();
-        throw $e;
-    }
 }
-require_once __DIR__ . '/../includes/layout.php';
-page_head('Enter Winners');
+
+$warning = $correctionMode
+    ? 'I confirm this correction is final. Saving it permanently locks the result for every administrator.'
+    : 'I confirm these winners are final and ready for public publication. This result can be corrected once after submission.';
+page_head($isPublished && !$correctionMode ? 'View Result' : 'Enter Winners');
 ?>
 <div class="admin-result-wrap">
-<?php if ($isVerified && !$correctionMode): ?>
-<section class="form-card verified-result-lock"><span class="eyebrow"><span class="title-ic"><?= sport_icon($event['sport_name'],$event['icon'],18) ?></span><?= htmlspecialchars($event['sport_name']) ?></span><h1><?= htmlspecialchars($event['name']) ?></h1><p>This result is <strong>Final / Verified</strong> and is locked to prevent accidental changes. It is already included in the public medal tally.</p><?php if($m=flash('error')): ?><div class="notice error"><?= htmlspecialchars($m) ?></div><?php endif; ?><div class="verified-medals"><div class="gold"><?= medal_icon('gold',21) ?><b>Gold</b><span><?= htmlspecialchars($event['gold_team']) ?><?= $event['gold_player'] ? ' · '.htmlspecialchars($event['gold_player']) : '' ?></span></div><div class="silver"><?= medal_icon('silver',21) ?><b>Silver</b><span><?= htmlspecialchars($event['silver_team']) ?><?= $event['silver_player'] ? ' · '.htmlspecialchars($event['silver_player']) : '' ?></span></div><div class="bronze"><?= medal_icon('bronze',21) ?><b>Bronze</b><span><?= htmlspecialchars($event['bronze_team']) ?><?= $event['bronze_player'] ? ' · '.htmlspecialchars($event['bronze_player']) : '' ?></span></div></div><div class="form-actions"><a class="btn" data-confirm="Correct this verified result? Use this only to fix a mistake such as a misspelled winner or incorrect photo." href="<?= app_url('admin/event.php') ?>?id=<?= $id ?>&correct=1">Correct verified result</a><a class="btn secondary" href="<?= app_url('admin/') ?>">Back to results desk</a></div></section>
+<?php if (!$canEdit): ?>
+<section class="form-card verified-result-lock">
+    <span class="eyebrow"><?= sport_icon($event['sport_name'], $event['icon'], 18) ?> <?= htmlspecialchars($event['sport_name']) ?></span>
+    <h1><?= htmlspecialchars($event['name']) ?></h1>
+    <p><?= $isArchived ? 'This event is archived.' : ($state === 'locked' ? 'This final result is permanently locked. Its correction has already been used.' : 'This result is final. One correction is available.') ?></p>
+    <?php if ($error): ?><div class="notice error" role="alert"><?= htmlspecialchars($error) ?></div><?php endif; ?>
+    <div class="verified-medals">
+        <?php foreach ($medals as $medal => $label): ?>
+            <div class="<?= $medal ?>"><?= medal_icon($medal, 21) ?><b><?= $label ?></b>
+                <span><?= htmlspecialchars($event[$medal . '_team'] ?? '') ?>
+                    <?php if ($athletes[$medal]): ?> · <?= htmlspecialchars(implode(' · ', $athletes[$medal])) ?><?php endif; ?>
+                    <?php if ($coach = $event[$medal . '_coach'] ?? ''): ?> · Coach <?= htmlspecialchars($coach) ?><?php endif; ?>
+                </span>
+            </div>
+        <?php endforeach; ?>
+    </div>
+    <div class="form-actions">
+        <?php if (!$isArchived && $state === 'published'): ?><a class="btn" href="event.php?id=<?= $id ?>&amp;correct=1">Correct verified result</a><?php endif; ?>
+        <a class="btn secondary" href="<?= app_url('admin/') ?>">Back to results desk</a>
+    </div>
+</section>
 <?php else: ?>
-<form class="form-card result-entry-form" method="post" enctype="multipart/form-data">
-<span class="eyebrow">
-<span class="title-ic"><?= sport_icon($event['sport_name'],$event['icon'],18) ?></span><?= htmlspecialchars($event['sport_name']) ?></span>
-<h1>
-<?= htmlspecialchars($event['name']) ?></h1>
-<p>
-<?= htmlspecialchars($event['division']) ?> · <?= $event['gold_team'] ? 'Edit the saved result or replace a photo, then save the correction.' : 'Publish only after the result is verified. The official tally counts Final events only.' ?></p>
-<?php if($m=flash('error')): ?><div class="notice error">
-<?= htmlspecialchars($m) ?></div>
-<?php endif;
-?><?php if ($isVerified): ?><input type="hidden" name="confirm_verified_correction" value="1"><input type="hidden" name="status" value="final"><div class="verified-correction-note"><b>Correction mode</b><span>This result stays Final / Verified. Review the medal panels carefully, then save the correction.</span></div><?php else: ?><div class="result-status field">
-<label>Event status</label>
-<select name="status">
-<option value="upcoming"
-<?= $event['status']==='upcoming'?'selected':'' ?>>Upcoming</option>
-<option value="ongoing"
-<?= $event['status']==='ongoing'?'selected':'' ?>>Ongoing</option>
-<option value="final"
-<?= $event['status']==='final'?'selected':'' ?>>Final / Verified</option>
-</select>
-</div><?php endif; ?>
-<div class="medal-entry-grid"><?php foreach (['gold'=>'Gold', 'silver'=>'Silver', 'bronze'=>'Bronze'] as $medal=>$label): ?>
-<section class="medal-entry-card <?= $medal ?>"><header><span><?= medal_icon($medal,28) ?></span><div><b><?= $label ?> medal</b><small>Winner details</small></div></header><div class="field"><label><?= $label ?> winner / delegation</label><select required name="<?= $medal ?>_team"><option value="">Select an Area</option><?php foreach($delegations as $delegation): ?><option value="<?= htmlspecialchars($delegation['name']) ?>" <?= ($event[$medal.'_team']??'')===$delegation['name']?'selected':'' ?>><?= htmlspecialchars($delegation['name']) ?></option><?php endforeach; ?></select></div><div class="field"><label>Player name <small>(optional)</small></label><input name="<?= $medal ?>_player" value="<?= htmlspecialchars($event[$medal.'_player']??'') ?>" placeholder="Athlete name"></div><div class="photo-capture"><label>Winner photo</label><?php if ($event[$medal.'_photo']): ?><div class="current-winner-photo"><img src="<?= app_url($event[$medal.'_photo']) ?>" alt="Current <?= strtolower($label) ?> winner photo"><span>Current photo</span></div><?php endif; ?><input class="visually-hidden" id="<?= $medal ?>-camera" type="file" name="<?= $medal ?>_camera" accept="image/png,image/jpeg,image/webp" capture="environment"><input class="visually-hidden" id="<?= $medal ?>-photo" type="file" name="<?= $medal ?>_photo" accept="image/png,image/jpeg,image/webp"><div class="photo-actions"><label class="btn" for="<?= $medal ?>-camera">📷 Camera</label><label class="btn secondary" for="<?= $medal ?>-photo">Choose photo</label></div><small>Use Camera on a phone, or select an existing image.</small><?php if ($event[$medal.'_photo']): ?><label class="remove-photo"><input type="checkbox" name="<?= $medal ?>_remove_photo" value="1"> Remove current photo</label><?php endif; ?></div></section>
-<?php endforeach; ?></div>
-<div class="form-actions result-actions"><button class="btn"><?= $event['gold_team'] ? 'Save result changes' : 'Publish medal winners' ?></button><a class="btn secondary" href="<?= app_url('admin/') ?>">Back to results desk</a></div>
+<form class="form-card result-entry-form" method="post" enctype="multipart/form-data" data-result-entry>
+    <?= csrf_field() ?>
+    <input type="hidden" name="athletes_per_medal" value="<?= $athletesPerMedal ?>">
+    <input type="hidden" name="revision" value="<?= htmlspecialchars((string)($isPost && is_string($_POST['revision'] ?? null) ? $_POST['revision'] : ($event['revision'] ?? ''))) ?>">
+    <span class="eyebrow"><?= sport_icon($event['sport_name'], $event['icon'], 18) ?> <?= htmlspecialchars($event['sport_name']) ?></span>
+    <h1><?= htmlspecialchars($event['name']) ?></h1>
+    <?php if ($event['division']): ?><p><?= htmlspecialchars($event['division']) ?></p><?php endif; ?>
+    <p><?= $correctionMode ? 'Check every medal before using your one correction.' : 'Select an Area for each medal. You may select the same Area more than once.' ?></p>
+    <div class="notice error" data-result-error role="alert" <?= $error ? '' : 'hidden' ?>><?= htmlspecialchars($error) ?></div>
+    <div class="medal-entry-grid">
+    <?php foreach ($medals as $medal => $label):
+        $team = $values[$medal . '_team'] ?? '';
+        $photo = result_photo_url($event[$medal . '_photo'], $id, $medal);
+    ?>
+        <section class="medal-entry-card <?= $medal ?>">
+            <header><span><?= medal_icon($medal, 28) ?></span><b><?= $label ?> medal</b></header>
+            <div class="field">
+                <label for="<?= $medal ?>-team">Area</label>
+                <select required id="<?= $medal ?>-team" name="<?= $medal ?>_team">
+                    <option value="">Select an Area</option>
+                    <?php if ($team !== '' && !in_array($team, $areaNames, true)): ?>
+                        <option selected value="<?= htmlspecialchars($team) ?>"><?= htmlspecialchars($team) ?> (unavailable)</option>
+                    <?php endif; ?>
+                    <?php foreach ($areaNames as $area): ?>
+                        <option value="<?= htmlspecialchars($area) ?>" <?= $team === $area ? 'selected' : '' ?>><?= htmlspecialchars($area) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <?php for ($slot = 0; $slot < max($athletesPerMedal, count($athletes[$medal])); $slot++): ?>
+                <div class="field">
+                    <label for="<?= $medal ?>-player-<?= $slot ?>"><?= $athletesPerMedal > 1 ? 'Athlete ' . ($slot + 1) : 'Athlete name' ?><?= $athletesPerMedal === 1 ? ' <small>(optional)</small>' : '' ?></label>
+                    <input id="<?= $medal ?>-player-<?= $slot ?>" name="<?= $medal ?>_player[]" maxlength="150" <?= $athletesPerMedal > 1 && $slot < $athletesPerMedal ? 'required' : '' ?> value="<?= htmlspecialchars($athletes[$medal][$slot] ?? '') ?>">
+                </div>
+            <?php endfor; ?>
+            <div class="field">
+                <label for="<?= $medal ?>-coach">Coach name <small>(optional)</small></label>
+                <input id="<?= $medal ?>-coach" name="<?= $medal ?>_coach" maxlength="150" value="<?= htmlspecialchars($values[$medal . '_coach'] ?? '') ?>">
+            </div>
+            <div class="photo-capture">
+                <label for="<?= $medal ?>-photo"><?= $athletesPerMedal > 1 ? 'Team photo' : 'Winner photo' ?></label>
+                <?php if ($photo): ?>
+                    <div class="current-winner-photo"><img src="<?= htmlspecialchars($photo) ?>" alt=""><span>Saved photo</span></div>
+                <?php endif; ?>
+                <input class="visually-hidden" id="<?= $medal ?>-camera" type="file" name="<?= $medal ?>_camera" accept="image/png,image/jpeg,image/webp" capture="environment">
+                <input class="visually-hidden" id="<?= $medal ?>-photo" type="file" name="<?= $medal ?>_photo" accept="image/png,image/jpeg,image/webp">
+                <div class="photo-actions">
+                    <label class="btn" for="<?= $medal ?>-camera">Camera</label>
+                    <label class="btn secondary" for="<?= $medal ?>-photo">Choose photo</label>
+                </div>
+                <small data-result-photo-name>JPG, PNG, or WebP</small>
+                <?php if ($photo): ?>
+                    <label class="remove-photo"><input type="checkbox" name="<?= $medal ?>_remove_photo" value="1" <?= ($_POST[$medal . '_remove_photo'] ?? '') === '1' ? 'checked' : '' ?>> Remove saved photo</label>
+                <?php endif; ?>
+            </div>
+        </section>
+    <?php endforeach; ?>
+    </div>
+    <label class="verified-correction-note">
+        <input type="checkbox" name="confirm_final" value="1" required <?= $confirmed ? 'checked' : '' ?>>
+        <span><?= htmlspecialchars($warning) ?></span>
+    </label>
+    <div class="form-actions result-actions">
+        <button class="btn" name="action" value="<?= $correctionMode ? 'correct' : 'publish' ?>"><?= $correctionMode ? 'Publish final correction' : 'Submit final results' ?></button>
+        <?php if (!$correctionMode): ?><button class="btn secondary" name="action" value="draft" formnovalidate>Save as Draft</button><?php endif; ?>
+        <a class="btn secondary" href="<?= app_url('admin/') ?>">Back to results desk</a>
+    </div>
 </form>
 <?php endif; ?>
 </div>
-<?php page_foot();
-?>
+<?php page_foot(); ?>
