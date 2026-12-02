@@ -859,3 +859,19 @@ footer{background:linear-gradient(180deg,#087d24,#055a1a);color:#fff;padding:18p
 @media(max-width:390px){.brand-logo{width:135px;height:46px}.site-header nav{gap:6px 10px}.site-header nav a{font-size:11px}.auth-intro h1{font-size:36px}}
 
 @media(min-width:761px){.org-branches::before{left:50%;right:auto;width:0;border:0;border-left:2px solid #92c890}.org-branches .org-node::before{display:none}}
+
+/* Administrator presence */
+.access-summary:has(.online-tile){grid-template-columns:repeat(4,minmax(0,1fr))}
+.access-summary .online-tile b{color:var(--green)}
+.online-admins{margin:0 0 22px;padding:16px 18px;background:rgba(255,255,255,.78);border:1px solid #cfe5cb;border-radius:10px}
+.online-admins .directory-heading{margin-bottom:10px}
+.online-admins .empty{margin:0;color:var(--muted)}
+.online-admin-list{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.online-admin-list li{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#f1f9ef;border:1px solid #cfe5cb;border-radius:999px}
+.online-admin-list strong{font-size:13px;color:var(--ink)}
+.online-admin-list small{font-size:12px;color:var(--muted)}
+.presence-status{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);white-space:nowrap}
+.presence-status.is-online{color:var(--green);font-weight:800}
+.presence-dot{width:9px;height:9px;flex:none;border-radius:50%;background:#b9c4bc}
+.presence-dot.is-online{background:#1fae3d;box-shadow:0 0 0 3px rgba(31,174,61,.18)}
+@media(max-width:760px){.access-summary:has(.online-tile){grid-template-columns:1fr 1fr}}

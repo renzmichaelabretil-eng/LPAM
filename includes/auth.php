@@ -15,6 +15,33 @@ function require_admin(bool $allowPasswordChange = false): void  {
         header('Location: change_password.php');
         exit;
     }
+    touch_admin_presence();
+}
+// An administrator counts as online if they were active within this many minutes.
+const ADMIN_ONLINE_MINUTES = 5;
+// Record that the signed-in administrator is active, at most once a minute per session.
+function touch_admin_presence(bool $force = false): void {
+    $adminId = (int)(current_admin()['id'] ?? 0);
+    if (!$adminId) return;
+    $now = time();
+    if (!$force && $now - (int)($_SESSION['presence_at'] ?? 0) < 60) return;
+    $_SESSION['presence_at'] = $now;
+    try {
+        require_once __DIR__ . '/db.php';
+        db()->prepare('UPDATE admins SET last_seen_at=NOW() WHERE id=?')->execute([$adminId]);
+    } catch (Throwable $error) {
+        // Presence is informational only; never block an admin page because of it.
+    }
+}
+// Mark the signed-in administrator offline straight away (used on sign out).
+function clear_admin_presence(): void {
+    $adminId = (int)(current_admin()['id'] ?? 0);
+    if (!$adminId) return;
+    try {
+        require_once __DIR__ . '/db.php';
+        db()->prepare('UPDATE admins SET last_seen_at=NULL WHERE id=?')->execute([$adminId]);
+    } catch (Throwable $error) {
+    }
 }
 function is_super_admin(): bool {
     return (current_admin()['role'] ?? null) === 'super_admin';

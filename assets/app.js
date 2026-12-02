@@ -407,3 +407,14 @@ if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         requestAnimationFrame(tick);
     });
 }
+
+// Keep a signed-in administrator marked online while an admin page stays open and visible.
+if (window.presenceUrl && window.csrfToken) {
+    const sendPresence = () => {
+        if (document.visibilityState !== 'visible') return;
+        const body = new URLSearchParams({ csrf_token: window.csrfToken });
+        fetch(window.presenceUrl, { method: 'POST', body, credentials: 'same-origin', keepalive: true }).catch(() => {});
+    };
+    setInterval(sendPresence, 120000);
+    document.addEventListener('visibilitychange', sendPresence);
+}

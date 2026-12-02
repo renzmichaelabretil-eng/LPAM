@@ -101,7 +101,7 @@ function page_foot(): void
         <p class="footer-copyright">© 2026 DepEd Leyte Division Athletic Meet Medal Tracker System</p>
         <img class="footer-meet-logo" src="<?= app_url('assets/footer-meet-logo.png') ?>" alt="Leyte Provincial Athletic Meet 2026">
     </footer>
-    <script>window.csrfToken=<?= json_encode(csrf_token()) ?>;</script>
+    <script>window.csrfToken=<?= json_encode(csrf_token()) ?>;<?php if (is_admin()): ?>window.presenceUrl=<?= json_encode(app_url('admin/presence.php')) ?>;<?php endif; ?></script>
     <script src="<?= app_url('assets/app.js') ?>?v=<?= @filemtime(__DIR__ . '/../assets/app.js') ?: 1 ?>"></script>
 </body>
 </html>
