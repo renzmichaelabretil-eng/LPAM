@@ -3,6 +3,10 @@ require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/layout.php';
 
 require_admin();
+if (is_consolidation()) {
+    header('Location: consolidation.php');
+    exit;
+}
 if (!can_access_results_desk()) {
     http_response_code(403);
     exit('You do not have access to the results desk.');
@@ -21,12 +25,7 @@ $stmt->execute($params);
 $events = $stmt->fetchAll();
 $verifiedCount = count(array_filter($events, fn($event) => in_array($event['publication_state'], ['published', 'locked'], true)));
 $deskName = $scope !== null && count($scope) === 1 && $events ? $events[0]['sport_name'] . ' Desk' : 'Results Desk';
-$roleName = match ($admin['role']) {
-    'super_admin' => 'Meet Administrator',
-    'sport_admin' => 'Sport Administrator',
-    'technical_official' => 'Technical Official',
-    'area_coordinator' => 'Area Coordinator',
-};
+$roleName = role_label($admin['role']);
 page_head('Admin Console');
 ?>
 <div class="admin-hero">

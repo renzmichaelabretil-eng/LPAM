@@ -61,6 +61,23 @@ function is_technical_official(): bool {
 function can_access_results_desk(): bool {
     return has_role('super_admin', 'sport_admin', 'area_coordinator', 'technical_official');
 }
+// Consolidation officers only read final medal results; Meet Administrators can open the same report.
+function is_consolidation(): bool {
+    return has_role('consolidation');
+}
+function can_view_consolidation(): bool {
+    return has_role('super_admin', 'consolidation');
+}
+const ADMIN_ROLE_LABELS = [
+    'super_admin' => 'Meet Administrator',
+    'sport_admin' => 'Sport Administrator',
+    'area_coordinator' => 'Area Coordinator',
+    'technical_official' => 'Technical Official',
+    'consolidation' => 'Consolidation Officer',
+];
+function role_label(string $role): string {
+    return ADMIN_ROLE_LABELS[$role] ?? ucwords(str_replace('_', ' ', $role));
+}
 function assigned_sport_ids(PDO $pdo, array $admin): array {
     $stmt = $pdo->prepare('SELECT sport_id FROM admin_sports WHERE admin_id=?');
     $stmt->execute([$admin['id']]);

@@ -875,3 +875,42 @@ footer{background:linear-gradient(180deg,#087d24,#055a1a);color:#fff;padding:18p
 .presence-dot{width:9px;height:9px;flex:none;border-radius:50%;background:#b9c4bc}
 .presence-dot.is-online{background:#1fae3d;box-shadow:0 0 0 3px rgba(31,174,61,.18)}
 @media(max-width:760px){.access-summary:has(.online-tile){grid-template-columns:1fr 1fr}}
+
+/* Medal consolidation report (Consolidation Officers and Meet Administrators) */
+.consolidation-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.consolidation-filters{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-end;margin:0 0 12px}
+.consolidation-filters .field{margin:0}
+.consolidation-filters select{min-width:220px}
+.consolidation-filters .filters{margin:6px 0 0}
+.consolidation-filters .field-label{display:block;font-size:12px;font-weight:800;color:#42614b}
+.consolidation-scope{color:var(--muted);font-size:14px;margin:0 0 18px}
+.consolidation-tally{margin:0 0 34px}
+.consolidation-sport{margin:0 0 38px}
+.consolidation-sport>.section-title{display:flex;align-items:center;gap:6px;font-size:32px;border-bottom:2px solid var(--green);padding-bottom:8px;margin:0 0 16px}
+.consolidation-category{margin:0 0 22px}
+.consolidation-category h3{display:flex;align-items:baseline;gap:10px;margin:0 0 10px;color:var(--green-dark);font-size:18px}
+.consolidation-category h3 small{font-size:12px;font-weight:600;color:var(--muted)}
+.consolidation-table td{vertical-align:top}
+.consolidation-table th:first-child{width:24%}
+.consolidation-event strong,.consolidation-winner strong{display:block;color:var(--ink)}
+.consolidation-event small,.consolidation-winner small{display:block;margin-top:3px;font-size:12px;color:var(--muted)}
+.consolidation-winner span{display:block;margin-top:3px;font-size:13px;line-height:1.4}
+.consolidation-flag{color:#9a5b00!important;font-weight:700}
+.consolidation-time{color:var(--green-dark)!important;font-weight:600}
+.consolidation-table th .medal-ic{display:inline-block;width:18px;height:18px;margin:0 6px 0 0;vertical-align:middle}
+.consolidation-pending,.consolidation-none{color:var(--muted);font-style:italic}
+@media(max-width:760px){
+  .consolidation-table thead{display:none}
+  .consolidation-table tr{display:block;border-top:1px solid var(--line)}
+  .consolidation-table td{display:block;border-top:0;padding:8px 14px}
+  .consolidation-table td.consolidation-winner::before{display:block;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .consolidation-table td.consolidation-winner:nth-child(2)::before{content:"Gold"}
+  .consolidation-table td.consolidation-winner:nth-child(3)::before{content:"Silver"}
+  .consolidation-table td.consolidation-winner:nth-child(4)::before{content:"Bronze"}
+}
+@media print{
+  .site-header,.site-footer,footer,.bg-lights,.consolidation-actions,.consolidation-filters{display:none!important}
+  .consolidation-sport,.consolidation-category{break-inside:avoid-page}
+  .table-card{box-shadow:none}
+  .score-table th{color:#000;background:#eee!important}
+}
