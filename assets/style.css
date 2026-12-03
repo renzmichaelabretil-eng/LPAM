@@ -890,7 +890,8 @@ footer{background:linear-gradient(180deg,#087d24,#055a1a);color:#fff;padding:18p
 .consolidation-category{margin:0 0 22px}
 .consolidation-category h3{display:flex;align-items:baseline;gap:10px;margin:0 0 10px;color:var(--green-dark);font-size:18px}
 .consolidation-category h3 small{font-size:12px;font-weight:600;color:var(--muted)}
-.consolidation-table td{vertical-align:top}
+.consolidation-table{table-layout:fixed}
+.consolidation-table td{vertical-align:top;overflow-wrap:anywhere}
 .consolidation-table th:first-child{width:24%}
 .consolidation-event strong,.consolidation-winner strong{display:block;color:var(--ink)}
 .consolidation-event small,.consolidation-winner small{display:block;margin-top:3px;font-size:12px;color:var(--muted)}
@@ -899,6 +900,10 @@ footer{background:linear-gradient(180deg,#087d24,#055a1a);color:#fff;padding:18p
 .consolidation-time{color:var(--green-dark)!important;font-weight:600}
 .consolidation-table th .medal-ic{display:inline-block;width:18px;height:18px;margin:0 6px 0 0;vertical-align:middle}
 .consolidation-pending,.consolidation-none{color:var(--muted);font-style:italic}
+.consolidation-photo-link{display:inline-block;margin:0 0 6px;border-radius:8px;cursor:zoom-in}
+.consolidation-photo-link:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.consolidation-photo{display:block;width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:#f3f8f2}
+.consolidation-winner small.consolidation-none{font-style:italic}
 @media(max-width:760px){
   .consolidation-table thead{display:none}
   .consolidation-table tr{display:block;border-top:1px solid var(--line)}

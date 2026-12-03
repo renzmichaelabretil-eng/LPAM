@@ -12,6 +12,62 @@ if (!can_view_consolidation()) {
 const CONSOLIDATION_CATEGORIES = ['Elementary', 'Secondary', 'Open'];
 const CONSOLIDATION_MEDALS = ['gold' => 'Gold', 'silver' => 'Silver', 'bronze' => 'Bronze'];
 
+/** Winners by sport and category, shared by the on-screen page and the printable PDF report. */
+function render_consolidation_groups(array $groups, callable $formatTime, bool $report): void
+{
+    foreach ($groups as $group): ?>
+<section class="consolidation-sport">
+    <h2 class="section-title"><?= $report ? '' : sport_icon($group['sport']['name'], $group['sport']['icon'], 24) . ' ' ?><?= htmlspecialchars($group['sport']['name']) ?></h2>
+    <?php foreach ($group['categories'] as $cat => $events): $finalInCategory = count(array_filter($events, fn($event) => $event['is_final'])); ?>
+        <div class="consolidation-category">
+            <h3><?= htmlspecialchars($cat) ?> <small><?= $finalInCategory ?> of <?= count($events) ?> events final</small></h3>
+            <div class="table-card"><table class="score-table consolidation-table">
+                <thead><tr><th>Event</th><?php foreach (CONSOLIDATION_MEDALS as $medal => $label): ?><th><?= $report ? '' : medal_icon($medal, 18) . ' ' ?><?= $label ?></th><?php endforeach; ?></tr></thead>
+                <tbody>
+                <?php foreach ($events as $event):
+                    $detail = array_filter([$event['gender_label'] !== 'Open' ? $event['gender_label'] : null, $event['division'], $event['event_type']]); ?>
+                    <tr>
+                        <td class="consolidation-event">
+                            <strong><?= htmlspecialchars($event['name']) ?></strong>
+                            <?php if ($detail): ?><small><?= htmlspecialchars(implode(' · ', array_unique($detail))) ?></small><?php endif; ?>
+                            <?php if ($event['submitted_at']): ?>
+                                <small class="consolidation-time">Submitted <time datetime="<?= htmlspecialchars(date('c', strtotime($event['submitted_at']))) ?>"><?= htmlspecialchars($formatTime($event['submitted_at'])) ?></time><?= $event['submitted_by_name'] ? ' · ' . htmlspecialchars($event['submitted_by_name']) : '' ?></small>
+                            <?php endif; ?>
+                            <?php if ($event['publication_state'] === 'locked'): ?><small class="consolidation-flag">Corrected<?= $event['corrected_at'] ? ' ' . htmlspecialchars($formatTime($event['corrected_at'])) : '' ?></small><?php endif; ?>
+                        </td>
+                        <?php if (!$event['is_final']): ?>
+                            <td colspan="3" class="consolidation-pending">Results pending</td>
+                        <?php else: foreach (array_keys(CONSOLIDATION_MEDALS) as $medal):
+                            $team = $event[$medal . '_team'];
+                            $athletes = result_athlete_names($event[$medal . '_player']);
+                            $photo = $team ? result_photo_url($event[$medal . '_photo'], (int)$event['id'], $medal) : null;
+                            $photoAlt = 'Photo of ' . (count($athletes) === 1 ? $athletes[0] : $team . ' ' . CONSOLIDATION_MEDALS[$medal] . ' winners'); ?>
+                            <td class="consolidation-winner">
+                                <?php if ($team): ?>
+                                    <?php if ($photo && $report): ?>
+                                        <img class="consolidation-photo" src="<?= htmlspecialchars($photo) ?>" alt="<?= htmlspecialchars($photoAlt) ?>">
+                                    <?php elseif ($photo): ?>
+                                        <a class="consolidation-photo-link" href="<?= htmlspecialchars($photo) ?>" data-result-photo aria-haspopup="dialog" aria-label="Enlarge <?= htmlspecialchars(strtolower($photoAlt)) ?>">
+                                            <img class="consolidation-photo" src="<?= htmlspecialchars($photo) ?>" alt="<?= htmlspecialchars($photoAlt) ?>" loading="lazy">
+                                        </a>
+                                    <?php endif; ?>
+                                    <strong><?= htmlspecialchars($team) ?></strong>
+                                    <?php if ($athletes): ?><span><?= htmlspecialchars(implode(', ', $athletes)) ?></span><?php endif; ?>
+                                    <?php if ($event[$medal . '_coach']): ?><small>Coach: <?= htmlspecialchars($event[$medal . '_coach']) ?></small><?php endif; ?>
+                                    <?php if (!$photo): ?><small class="consolidation-none">No photo uploaded</small><?php endif; ?>
+                                <?php else: ?><span class="consolidation-none">Not awarded</span><?php endif; ?>
+                            </td>
+                        <?php endforeach; endif; ?>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table></div>
+        </div>
+    <?php endforeach; ?>
+</section>
+    <?php endforeach;
+}
+
 $pdo = db();
 $sports = $pdo->query('SELECT id, name, icon FROM sports WHERE active=1 ORDER BY name')->fetchAll();
 $sportId = filter_input(INPUT_GET, 'sport', FILTER_VALIDATE_INT) ?: null;
@@ -20,8 +76,8 @@ $category = in_array($_GET['category'] ?? '', CONSOLIDATION_CATEGORIES, true) ? 
 // Only results that are final and published (or locked after a correction) count as medals.
 $sql = "SELECT e.id, e.sport_id, e.name, e.division, e.category, e.gender, e.event_type, e.status,
         s.name AS sport_name, s.icon, r.publication_state, r.updated_at AS result_updated_at,
-        r.gold_team, r.gold_player, r.gold_coach, r.silver_team, r.silver_player, r.silver_coach,
-        r.bronze_team, r.bronze_player, r.bronze_coach,
+        r.gold_team, r.gold_player, r.gold_coach, r.gold_photo, r.silver_team, r.silver_player, r.silver_coach, r.silver_photo,
+        r.bronze_team, r.bronze_player, r.bronze_coach, r.bronze_photo,
         (SELECT MIN(a.created_at) FROM result_audits a WHERE a.event_id=e.id AND a.action='published') AS submitted_at,
         (SELECT ad.name FROM result_audits a LEFT JOIN admins ad ON ad.id=a.admin_id
             WHERE a.event_id=e.id AND a.action='published' ORDER BY a.created_at, a.id LIMIT 1) AS submitted_by_name,
@@ -104,6 +160,90 @@ if (($_GET['export'] ?? '') === 'csv') {
 }
 
 $admin = current_admin();
+$scopeLabel = ($selectedSport['name'] ?? 'All sports') . ' · ' . ($category ?? 'All categories');
+
+if (($_GET['export'] ?? '') === 'report') {
+    // A clean, printable report. The browser's print dialog saves it as a PDF, photos included.
+    $reportTitle = 'Medal Consolidation Report — ' . $scopeLabel;
+    ?>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?= htmlspecialchars($reportTitle) ?></title>
+<style>
+@page{size:A4;margin:12mm}
+*{box-sizing:border-box}
+body{margin:0;font:12px/1.4 "Segoe UI",Arial,sans-serif;color:#12301b;background:#f3f6f3}
+.report{max-width:900px;margin:0 auto;padding:24px;background:#fff}
+.report-toolbar{position:sticky;top:0;display:flex;gap:12px;align-items:center;justify-content:center;padding:12px;background:#054a15;color:#fff;font-size:14px}
+.report-toolbar button{font:inherit;font-weight:700;padding:8px 16px;border:0;border-radius:6px;background:#57c917;color:#06280d;cursor:pointer}
+.report-head{display:flex;gap:16px;align-items:center;border-bottom:3px solid #087d24;padding-bottom:12px;margin-bottom:14px}
+.report-head img{height:56px}
+.report-head h1{margin:0;font-size:22px;color:#087d24}
+.report-head p{margin:2px 0 0;color:#5f6f64}
+.report-summary{display:flex;gap:10px;margin:0 0 16px}
+.report-summary div{flex:1;border:1px solid #dcebd9;border-radius:8px;padding:8px 10px}
+.report-summary b{display:block;font-size:20px;color:#087d24}
+h2{font-size:18px;color:#087d24;margin:22px 0 8px;border-bottom:2px solid #087d24;padding-bottom:4px}
+h3{font-size:14px;margin:12px 0 6px;color:#054a15}
+h3 small{font-weight:400;color:#5f6f64}
+table{width:100%;border-collapse:collapse}
+.consolidation-table{table-layout:fixed}
+.consolidation-table th:first-child{width:31%}
+th{background:#e7f2e5;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.06em;padding:6px}
+td{border-top:1px solid #dcebd9;padding:6px;vertical-align:top}
+.c{text-align:center}
+tr,.consolidation-photo{break-inside:avoid}
+.consolidation-event strong,.consolidation-winner strong{display:block}
+.consolidation-event small,.consolidation-winner small,.consolidation-winner span{display:block;color:#5f6f64;font-size:10.5px}
+.consolidation-winner span{color:#12301b}
+.consolidation-time{color:#054a15!important}
+.consolidation-flag{color:#9a5b00!important;font-weight:700}
+.consolidation-pending,.consolidation-none{color:#5f6f64;font-style:italic}
+.consolidation-photo{display:block;width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid #dcebd9;margin:0 0 4px}
+.table-card{margin:0}
+.report-foot{margin-top:24px;color:#5f6f64;font-size:10px;text-align:center}
+@media print{body{background:#fff}.report{padding:0;max-width:none}.report-toolbar{display:none}}
+</style>
+</head>
+<body>
+<div class="report-toolbar">Choose <strong>Save as PDF</strong> as the printer to download this report. <button type="button" onclick="window.print()">Save as PDF / Print</button></div>
+<main class="report">
+    <header class="report-head">
+        <img src="<?= app_url('assets/leyte-meet-logo-web.png') ?>" alt="">
+        <div>
+            <h1>Medal Consolidation Report</h1>
+            <p><?= htmlspecialchars($scopeLabel) ?> · Generated <?= date('M j, Y g:i A') ?> by <?= htmlspecialchars($admin['name']) ?></p>
+            <p>Only final, published results are counted.</p>
+        </div>
+    </header>
+    <div class="report-summary">
+        <div><b><?= $finalCount ?></b>Events with final results</div>
+        <div><b><?= $eventCount - $finalCount ?></b>Events still pending</div>
+        <div><b><?= $medalCount ?></b>Medals awarded</div>
+    </div>
+    <h2>Medal tally by area</h2>
+    <table>
+        <thead><tr><th>Rank</th><th>Area</th><th class="c">Gold</th><th class="c">Silver</th><th class="c">Bronze</th><th class="c">Total</th></tr></thead>
+        <tbody>
+        <?php $rank = 0; foreach ($tally as $team => $row): $rank++; ?>
+            <tr><td><?= $rank ?></td><td><strong><?= htmlspecialchars($team) ?></strong></td><td class="c"><?= $row['gold'] ?></td><td class="c"><?= $row['silver'] ?></td><td class="c"><?= $row['bronze'] ?></td><td class="c"><strong><?= $row['gold'] + $row['silver'] + $row['bronze'] ?></strong></td></tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+    <?php if (!$groups): ?><p>No events match this sport and category.</p><?php endif; ?>
+    <?php render_consolidation_groups($groups, $formatTime, true); ?>
+    <p class="report-foot">Leyte Provincial Athletic Meet 2026 · Medal Consolidation Report</p>
+</main>
+<script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>
+</body>
+</html>
+    <?php
+    exit;
+}
+
 page_head('Medal Consolidation');
 ?>
 <div class="admin-hero">
@@ -113,8 +253,8 @@ page_head('Medal Consolidation');
         <p class="admin-subtitle">Signed in as <?= htmlspecialchars($admin['name']) ?> · <?= htmlspecialchars(role_label($admin['role'])) ?></p>
     </div>
     <div class="consolidation-actions">
-        <a class="btn" href="<?= htmlspecialchars($filterUrl($sportId, $category, ['export' => 'csv'])) ?>">Download CSV</a>
-        <button class="btn secondary" type="button" onclick="window.print()">Print</button>
+        <a class="btn" href="<?= htmlspecialchars($filterUrl($sportId, $category, ['export' => 'report'])) ?>" target="_blank" rel="noopener">Download PDF report</a>
+        <a class="btn secondary" href="<?= htmlspecialchars($filterUrl($sportId, $category, ['export' => 'csv'])) ?>">Download CSV</a>
     </div>
 </div>
 
@@ -174,44 +314,9 @@ page_head('Medal Consolidation');
 <?php if (!$groups): ?>
     <p class="empty">No events match this sport and category.</p>
 <?php endif; ?>
-<?php foreach ($groups as $group): ?>
-<section class="consolidation-sport">
-    <h2 class="section-title"><?= sport_icon($group['sport']['name'], $group['sport']['icon'], 24) ?> <?= htmlspecialchars($group['sport']['name']) ?></h2>
-    <?php foreach ($group['categories'] as $cat => $events): $finalInCategory = count(array_filter($events, fn($event) => $event['is_final'])); ?>
-        <div class="consolidation-category">
-            <h3><?= htmlspecialchars($cat) ?> <small><?= $finalInCategory ?> of <?= count($events) ?> events final</small></h3>
-            <div class="table-card"><table class="score-table consolidation-table">
-                <thead><tr><th>Event</th><?php foreach (CONSOLIDATION_MEDALS as $medal => $label): ?><th><?= medal_icon($medal, 18) ?> <?= $label ?></th><?php endforeach; ?></tr></thead>
-                <tbody>
-                <?php foreach ($events as $event):
-                    $detail = array_filter([$event['gender_label'] !== 'Open' ? $event['gender_label'] : null, $event['division'], $event['event_type']]); ?>
-                    <tr>
-                        <td class="consolidation-event">
-                            <strong><?= htmlspecialchars($event['name']) ?></strong>
-                            <?php if ($detail): ?><small><?= htmlspecialchars(implode(' · ', array_unique($detail))) ?></small><?php endif; ?>
-                            <?php if ($event['submitted_at']): ?>
-                                <small class="consolidation-time">Submitted <time datetime="<?= htmlspecialchars(date('c', strtotime($event['submitted_at']))) ?>"><?= htmlspecialchars($formatTime($event['submitted_at'])) ?></time><?= $event['submitted_by_name'] ? ' · ' . htmlspecialchars($event['submitted_by_name']) : '' ?></small>
-                            <?php endif; ?>
-                            <?php if ($event['publication_state'] === 'locked'): ?><small class="consolidation-flag">Corrected<?= $event['corrected_at'] ? ' ' . htmlspecialchars($formatTime($event['corrected_at'])) : '' ?></small><?php endif; ?>
-                        </td>
-                        <?php if (!$event['is_final']): ?>
-                            <td colspan="3" class="consolidation-pending">Results pending</td>
-                        <?php else: foreach (array_keys(CONSOLIDATION_MEDALS) as $medal):
-                            $athletes = result_athlete_names($event[$medal . '_player']); ?>
-                            <td class="consolidation-winner">
-                                <?php if ($event[$medal . '_team']): ?>
-                                    <strong><?= htmlspecialchars($event[$medal . '_team']) ?></strong>
-                                    <?php if ($athletes): ?><span><?= htmlspecialchars(implode(', ', $athletes)) ?></span><?php endif; ?>
-                                    <?php if ($event[$medal . '_coach']): ?><small>Coach: <?= htmlspecialchars($event[$medal . '_coach']) ?></small><?php endif; ?>
-                                <?php else: ?><span class="consolidation-none">Not awarded</span><?php endif; ?>
-                            </td>
-                        <?php endforeach; endif; ?>
-                    </tr>
-                <?php endforeach; ?>
-                </tbody>
-            </table></div>
-        </div>
-    <?php endforeach; ?>
-</section>
-<?php endforeach; ?>
+<?php render_consolidation_groups($groups, $formatTime, false); ?>
+<dialog class="result-modal" id="result-photo-modal" aria-label="Winner photo">
+    <button class="result-modal-close" type="button" data-modal-close aria-label="Close photo" autofocus>×</button>
+    <img id="result-modal-image" class="result-modal-image" alt="">
+</dialog>
 <?php page_foot(); ?>
