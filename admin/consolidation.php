@@ -11,7 +11,7 @@ if (!can_view_consolidation()) {
 
 const CONSOLIDATION_CATEGORIES = ['Elementary', 'Secondary', 'Open'];
 const CONSOLIDATION_MEDALS = ['gold' => 'Gold', 'silver' => 'Silver', 'bronze' => 'Bronze'];
-const CONSOLIDATION_PER_PAGE = 20;
+const CONSOLIDATION_PER_PAGE = 16; // A 4 × 4 grid of event cards.
 
 /** Winners by sport and category, shared by the on-screen page and the printable PDF report. */
 function render_consolidation_groups(array $groups, callable $formatTime, bool $report): void
@@ -24,6 +24,56 @@ function render_consolidation_groups(array $groups, callable $formatTime, bool $
         [$finalInCategory, $totalInCategory] = $group['totals'][$cat] ?? [count(array_filter($events, fn($event) => $event['is_final'])), count($events)]; ?>
         <div class="consolidation-category">
             <h3><?= htmlspecialchars($cat) ?> <small><?= $finalInCategory ?> of <?= $totalInCategory ?> events final</small></h3>
+            <?php if (!$report): ?>
+            <div class="medal-cards">
+                <?php foreach ($events as $event):
+                    $detail = array_filter([$event['gender_label'] !== 'Open' ? $event['gender_label'] : null, $event['division'], $event['event_type']]); ?>
+                    <article class="medal-card<?= $event['is_final'] ? '' : ' is-pending' ?>">
+                        <div class="medal-card-head">
+                            <strong><?= htmlspecialchars($event['name']) ?></strong>
+                            <?php if ($detail): ?><small><?= htmlspecialchars(implode(' · ', array_unique($detail))) ?></small><?php endif; ?>
+                        </div>
+                        <?php if (!$event['is_final']): ?>
+                            <p class="consolidation-pending">Results pending</p>
+                        <?php else: ?>
+                            <ul class="medal-card-medals">
+                            <?php foreach (CONSOLIDATION_MEDALS as $medal => $label):
+                                $team = $event[$medal . '_team'];
+                                $athletes = result_athlete_names($event[$medal . '_player']);
+                                $photo = $team ? result_photo_url($event[$medal . '_photo'], (int)$event['id'], $medal) : null;
+                                $photoAlt = 'Photo of ' . (count($athletes) === 1 ? $athletes[0] : $team . ' ' . $label . ' winners'); ?>
+                                <li class="medal-card-medal">
+                                    <?php if ($photo): ?>
+                                        <a class="consolidation-photo-link" href="<?= htmlspecialchars($photo) ?>" data-result-photo aria-haspopup="dialog" aria-label="Enlarge <?= htmlspecialchars(strtolower($photoAlt)) ?>">
+                                            <img class="medal-card-photo" src="<?= htmlspecialchars($photo) ?>" alt="<?= htmlspecialchars($photoAlt) ?>" loading="lazy">
+                                        </a>
+                                    <?php else: ?>
+                                        <span class="medal-card-photo is-empty" title="No photo uploaded"><?= medal_icon($medal, 22) ?></span>
+                                    <?php endif; ?>
+                                    <div>
+                                        <span class="medal-card-label"><?= medal_icon($medal, 14) ?><?= $label ?></span>
+                                        <?php if ($team): ?>
+                                            <strong><?= htmlspecialchars($team) ?></strong>
+                                            <?php if ($athletes): ?><span><?= htmlspecialchars(implode(', ', $athletes)) ?></span><?php endif; ?>
+                                            <?php if ($event[$medal . '_coach']): ?><small>Coach: <?= htmlspecialchars($event[$medal . '_coach']) ?></small><?php endif; ?>
+                                        <?php else: ?><span class="consolidation-none">Not awarded</span><?php endif; ?>
+                                    </div>
+                                </li>
+                            <?php endforeach; ?>
+                            </ul>
+                        <?php endif; ?>
+                        <?php if ($event['submitted_at'] || $event['publication_state'] === 'locked'): ?>
+                            <div class="medal-card-foot">
+                                <?php if ($event['submitted_at']): ?>
+                                    <small class="consolidation-time">Submitted <time datetime="<?= htmlspecialchars(date('c', strtotime($event['submitted_at']))) ?>"><?= htmlspecialchars($formatTime($event['submitted_at'])) ?></time><?= $event['submitted_by_name'] ? ' · ' . htmlspecialchars($event['submitted_by_name']) : '' ?></small>
+                                <?php endif; ?>
+                                <?php if ($event['publication_state'] === 'locked'): ?><small class="consolidation-flag">Corrected<?= $event['corrected_at'] ? ' ' . htmlspecialchars($formatTime($event['corrected_at'])) : '' ?></small><?php endif; ?>
+                            </div>
+                        <?php endif; ?>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+            <?php else: ?>
             <div class="table-card"><table class="score-table consolidation-table">
                 <thead><tr><th>Event</th><?php foreach (CONSOLIDATION_MEDALS as $medal => $label): ?><th><?= $report ? '' : medal_icon($medal, 18) . ' ' ?><?= $label ?></th><?php endforeach; ?></tr></thead>
                 <tbody>
@@ -65,6 +115,7 @@ function render_consolidation_groups(array $groups, callable $formatTime, bool $
                 <?php endforeach; ?>
                 </tbody>
             </table></div>
+            <?php endif; ?>
         </div>
     <?php endforeach; ?>
 </section>
@@ -221,7 +272,7 @@ tr,.consolidation-photo{break-inside:avoid}
             <p><?= htmlspecialchars($scopeLabel) ?> · Generated <?= date('M j, Y g:i A') ?> by <?= htmlspecialchars($admin['name']) ?></p>
             <p>Only final, published results are counted.</p>
         </div>
-    </header>
+    </div>
     <div class="report-summary">
         <div><b><?= $finalCount ?></b>Events with final results</div>
         <div><b><?= $eventCount - $finalCount ?></b>Events still pending</div>

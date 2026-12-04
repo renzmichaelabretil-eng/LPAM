@@ -908,6 +908,26 @@ footer{background:linear-gradient(180deg,#087d24,#055a1a);color:#fff;padding:18p
 .consolidation-photo-link:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 .consolidation-photo{display:block;width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:#f3f8f2}
 .consolidation-winner small.consolidation-none{font-style:italic}
+.medal-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.medal-card{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 2px 8px rgba(5,74,21,.05);min-width:0}
+.medal-card-head strong{display:block;font-size:14px;color:var(--ink);line-height:1.25}
+.medal-card-head small{display:block;margin-top:2px;font-size:11px;color:var(--muted)}
+.medal-card.is-pending{background:#f7faf6}
+.medal-card .consolidation-pending{margin:0;font-size:13px}
+.medal-card-medals{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.medal-card-medal{display:flex;gap:8px;align-items:flex-start;min-width:0}
+.medal-card-medal>div{min-width:0;font-size:12px;line-height:1.3;overflow-wrap:anywhere}
+.medal-card-medal strong{display:block;font-size:13px;color:var(--ink)}
+.medal-card-medal span,.medal-card-medal small{display:block;color:var(--muted)}
+.medal-card-medal .consolidation-photo-link{margin:0;flex:none}
+.medal-card-photo{display:grid;place-items:center;width:40px;height:40px;flex:none;object-fit:cover;border-radius:7px;border:1px solid var(--line);background:#f3f8f2}
+.medal-card-photo.is-empty .medal-ic{opacity:.5}
+.medal-card-medal .medal-card-label{display:flex;align-items:center;gap:4px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#58705d}
+.medal-card-label .medal-ic{width:14px;height:14px;margin:0}
+.medal-card-foot{margin-top:auto;padding-top:6px;border-top:1px solid var(--line)}
+.medal-card-foot small{display:block;font-size:11px}
+@media(max-width:1100px){.medal-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.medal-cards{grid-template-columns:1fr}}
 @media(max-width:760px){
   .consolidation-table thead{display:none}
   .consolidation-table tr{display:block;border-top:1px solid var(--line)}
