@@ -943,3 +943,15 @@ footer{background:linear-gradient(180deg,#087d24,#055a1a);color:#fff;padding:18p
   .table-card{box-shadow:none}
   .score-table th{color:#000;background:#eee!important}
 }
+/* Participating Areas table: six columns that fit without sideways scrolling */
+.areas-table .score-table{min-width:860px}
+.areas-table .score-table th:nth-child(1){width:15%}
+.areas-table .score-table th:nth-child(2){width:21%}
+.areas-table .score-table th:nth-child(3){width:23%}
+.areas-table .score-table th:nth-child(4){width:11%}
+.areas-table .score-table th:nth-child(5){width:11%}
+.areas-table .score-table th:nth-child(6){width:19%;text-align:right}
+.areas-table .score-table td{vertical-align:middle;overflow-wrap:anywhere}
+.areas-table .score-table td small{color:var(--muted)}
+.areas-table td.actions{display:table-cell}
+.areas-table .row-actions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
