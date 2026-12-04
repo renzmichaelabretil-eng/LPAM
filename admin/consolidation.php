@@ -11,6 +11,7 @@ if (!can_view_consolidation()) {
 
 const CONSOLIDATION_CATEGORIES = ['Elementary', 'Secondary', 'Open'];
 const CONSOLIDATION_MEDALS = ['gold' => 'Gold', 'silver' => 'Silver', 'bronze' => 'Bronze'];
+const CONSOLIDATION_PER_PAGE = 20;
 
 /** Winners by sport and category, shared by the on-screen page and the printable PDF report. */
 function render_consolidation_groups(array $groups, callable $formatTime, bool $report): void
@@ -18,9 +19,11 @@ function render_consolidation_groups(array $groups, callable $formatTime, bool $
     foreach ($groups as $group): ?>
 <section class="consolidation-sport">
     <h2 class="section-title"><?= $report ? '' : sport_icon($group['sport']['name'], $group['sport']['icon'], 24) . ' ' ?><?= htmlspecialchars($group['sport']['name']) ?></h2>
-    <?php foreach ($group['categories'] as $cat => $events): $finalInCategory = count(array_filter($events, fn($event) => $event['is_final'])); ?>
+    <?php foreach ($group['categories'] as $cat => $events):
+        // A paged view shows part of a category, so its counts come from the whole category.
+        [$finalInCategory, $totalInCategory] = $group['totals'][$cat] ?? [count(array_filter($events, fn($event) => $event['is_final'])), count($events)]; ?>
         <div class="consolidation-category">
-            <h3><?= htmlspecialchars($cat) ?> <small><?= $finalInCategory ?> of <?= count($events) ?> events final</small></h3>
+            <h3><?= htmlspecialchars($cat) ?> <small><?= $finalInCategory ?> of <?= $totalInCategory ?> events final</small></h3>
             <div class="table-card"><table class="score-table consolidation-table">
                 <thead><tr><th>Event</th><?php foreach (CONSOLIDATION_MEDALS as $medal => $label): ?><th><?= $report ? '' : medal_icon($medal, 18) . ' ' ?><?= $label ?></th><?php endforeach; ?></tr></thead>
                 <tbody>
@@ -244,6 +247,27 @@ tr,.consolidation-photo{break-inside:avoid}
     exit;
 }
 
+// The on-screen list is paged by event; the tally, CSV and PDF report always cover every event.
+$perPage = CONSOLIDATION_PER_PAGE;
+$pageCount = max(1, (int)ceil($eventCount / $perPage));
+$page = min(max(1, filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT) ?: 1), $pageCount);
+$firstShown = ($page - 1) * $perPage;
+$pageGroups = [];
+$index = 0;
+foreach ($groups as $sportKey => $group) {
+    foreach ($group['categories'] as $cat => $events) {
+        foreach ($events as $event) {
+            if ($index >= $firstShown && $index < $firstShown + $perPage) {
+                $pageGroups[$sportKey]['sport'] ??= $group['sport'];
+                $pageGroups[$sportKey]['totals'][$cat] ??= [count(array_filter($events, fn($e) => $e['is_final'])), count($events)];
+                $pageGroups[$sportKey]['categories'][$cat][] = $event;
+            }
+            $index++;
+        }
+    }
+}
+$pageUrl = fn(int $number): string => $filterUrl($sportId, $category, $number > 1 ? ['page' => $number] : []) . '#consolidation-events';
+
 page_head('Medal Consolidation');
 ?>
 <div class="admin-hero">
@@ -314,7 +338,26 @@ page_head('Medal Consolidation');
 <?php if (!$groups): ?>
     <p class="empty">No events match this sport and category.</p>
 <?php endif; ?>
-<?php render_consolidation_groups($groups, $formatTime, false); ?>
+<?php if ($groups): ?>
+    <p class="consolidation-scope" id="consolidation-events">
+        Showing events <strong><?= $firstShown + 1 ?>–<?= min($firstShown + $perPage, $eventCount) ?></strong> of <strong><?= $eventCount ?></strong><?= $pageCount > 1 ? ' · page ' . $page . ' of ' . $pageCount : '' ?>.
+    </p>
+<?php endif; ?>
+<?php render_consolidation_groups($pageGroups, $formatTime, false); ?>
+<?php if ($pageCount > 1): ?>
+    <nav class="pagination" aria-label="Consolidation pages">
+        <?php if ($page > 1): ?><a href="<?= htmlspecialchars($pageUrl($page - 1)) ?>" rel="prev">Previous</a><?php else: ?><span aria-disabled="true">Previous</span><?php endif; ?>
+        <?php for ($number = 1; $number <= $pageCount; $number++):
+            // Long lists keep the first, last and nearby pages, with gaps between.
+            if ($pageCount > 9 && $number !== 1 && $number !== $pageCount && abs($number - $page) > 2) {
+                if ($number === 2 || $number === $pageCount - 1) echo '<span class="pagination-gap" aria-hidden="true">…</span>';
+                continue;
+            } ?>
+            <?php if ($number === $page): ?><span class="active" aria-current="page"><?= $number ?></span><?php else: ?><a href="<?= htmlspecialchars($pageUrl($number)) ?>"><?= $number ?></a><?php endif; ?>
+        <?php endfor; ?>
+        <?php if ($page < $pageCount): ?><a href="<?= htmlspecialchars($pageUrl($page + 1)) ?>" rel="next">Next</a><?php else: ?><span aria-disabled="true">Next</span><?php endif; ?>
+    </nav>
+<?php endif; ?>
 <dialog class="result-modal" id="result-photo-modal" aria-label="Winner photo">
     <button class="result-modal-close" type="button" data-modal-close aria-label="Close photo" autofocus>×</button>
     <img id="result-modal-image" class="result-modal-image" alt="">
