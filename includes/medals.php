@@ -84,13 +84,23 @@ function area_brand_class(string $name): string
         : 'delegation-default';
 }
 
+/** SQL for an event's level; older events kept it only at the start of the division text. */
+const EVENT_LEVEL_SQL = "CASE WHEN e.category IN ('Elementary','Secondary') THEN e.category
+    WHEN e.division LIKE 'Elementary%' THEN 'Elementary' WHEN e.division LIKE 'Secondary%' THEN 'Secondary' ELSE 'Open' END";
+
+/** The tally levels shown on the medal tracker: query value => label. */
+const MEDAL_TALLY_LEVELS = ['' => 'Overall', 'elementary' => 'Elementary', 'secondary' => 'Secondary'];
+
 /**
  * Calculates standings from the source results, so the public tally cannot drift
  * from corrected results. Only competition results marked final are counted.
+ * $level limits the tally to Elementary or Secondary events.
  */
-function medal_standings(?int $sportId = null): array
+function medal_standings(?int $sportId = null, ?string $level = null): array
 {
-    $sportFilter = $sportId ? ' AND e.sport_id=?' : '';
+    $level = in_array($level, ['Elementary', 'Secondary'], true) ? $level : null;
+    $sportFilter = ($sportId ? ' AND e.sport_id=?' : '') . ($level ? ' AND (' . EVENT_LEVEL_SQL . ')=?' : '');
+    $filterParams = array_values(array_filter([$sportId, $level]));
     $sql = "SELECT d.name AS team,
         COALESCE(m.gold, 0) AS gold, COALESCE(m.silver, 0) AS silver,
         COALESCE(m.bronze, 0) AS bronze
@@ -121,7 +131,7 @@ function medal_standings(?int $sportId = null): array
         WHERE d.active=1
         ORDER BY gold DESC, silver DESC, bronze DESC, d.name";
     $statement = db()->prepare($sql);
-    $statement->execute($sportId ? array_fill(0, 6, $sportId) : []);
+    $statement->execute($filterParams ? array_merge(...array_fill(0, 6, $filterParams)) : []);
     return $statement->fetchAll();
 }
 

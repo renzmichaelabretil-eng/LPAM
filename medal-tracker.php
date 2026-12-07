@@ -3,7 +3,10 @@ require_once __DIR__ . '/includes/medals.php';
 require_once __DIR__ . '/includes/layout.php';
 require_once __DIR__ . '/includes/sport_details.php';
 
-$leaders = medal_standings();
+$levelKey = strtolower((string)filter_input(INPUT_GET, 'level'));
+$levelKey = array_key_exists($levelKey, MEDAL_TALLY_LEVELS) ? $levelKey : '';
+$levelLabel = MEDAL_TALLY_LEVELS[$levelKey];
+$leaders = medal_standings(null, $levelKey ? $levelLabel : null);
 $tallyUpdatedAt = medal_tally_updated_at();
 $hasMedals = array_sum(array_map(fn($team) => (int)$team['gold'] + (int)$team['silver'] + (int)$team['bronze'], $leaders)) > 0;
 $sports = db()->query('SELECT * FROM sports WHERE active=1 ORDER BY name')->fetchAll();
@@ -12,6 +15,9 @@ page_head('Medal Tracker', 'medal-tracker');
 <div class="medal-tracker">
 <section class="tracker-podium" aria-labelledby="medal-tracker-title">
 <h1 id="medal-tracker-title" class="medal-tracker-title">Medal Tracker</h1>
+<nav class="filters tally-levels" aria-label="Medal tally level">
+<?php foreach (MEDAL_TALLY_LEVELS as $key => $label): ?><a class="filter<?= $key === $levelKey ? ' selected' : '' ?>" href="<?= htmlspecialchars(app_url('medal-tracker.php') . ($key ? '?level=' . $key : '')) ?>"<?= $key === $levelKey ? ' aria-current="page"' : '' ?>><?= $label ?></a><?php endforeach; ?>
+</nav>
 <div class="medal-podium<?= $hasMedals ? '' : ' is-empty' ?>" role="group" aria-label="Top three delegations">
 <?php if (!$hasMedals): ?>
 <div class="podium-placeholder">
@@ -41,7 +47,7 @@ page_head('Medal Tracker', 'medal-tracker');
 </section>
 <section>
 <div class="section-heading">
-<div><h2 class="section-title">Official Medal Table</h2><p class="tally-note">Ranked by Gold, then Silver, then Bronze · Final / verified events only<?= $tallyUpdatedAt ? ' · Updated ' . htmlspecialchars(date('M j, g:i A', strtotime($tallyUpdatedAt))) : '' ?></p></div>
+<div><h2 class="section-title"><?= $levelKey ? $levelLabel . ' Medal Table' : 'Official Medal Table' ?></h2><p class="tally-note"><?= $levelKey ? $levelLabel . ' events only · ' : '' ?>Ranked by Gold, then Silver, then Bronze · Final / verified events only<?= $tallyUpdatedAt ? ' · Updated ' . htmlspecialchars(date('M j, g:i A', strtotime($tallyUpdatedAt))) : '' ?></p></div>
 <a href="<?= app_url('results.php') ?>">View all results <span class="arr"><?= icon("arrow",14) ?></span></a>
 </div>
 <div class="table-card leaderboard">
