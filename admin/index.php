@@ -43,7 +43,8 @@ page_head('Admin Console');
 <?php if ($message = flash('success')): ?><div class="notice success" role="status"><?= htmlspecialchars($message) ?></div><?php endif; ?>
 <section class="result-desk">
     <div class="directory-heading"><h2>Events in your desk</h2></div>
-    <div class="result-desk-grid">
+    <?php if ($events): ?><div class="content-tools" data-content-controls data-target="#result-desk-list" data-item=".result-desk-card" data-page-size="12"><label class="content-search"><span>Search events</span><input type="search" placeholder="Event, sport, division, venue, or status"></label><button type="button" class="btn" data-search-button>Search</button><button type="button" class="btn secondary" data-list-toggle data-label="events" aria-expanded="true">Hide events</button><p class="content-count" data-content-count></p></div><?php endif; ?>
+    <div class="result-desk-grid" id="result-desk-list">
     <?php foreach ($events as $event):
         $published = in_array($event['publication_state'], ['published', 'locked'], true);
         [$status, $action] = match ($event['publication_state']) {

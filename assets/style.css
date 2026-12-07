@@ -955,3 +955,6 @@ footer{background:linear-gradient(180deg,#087d24,#055a1a);color:#fff;padding:18p
 .areas-table .score-table td small{color:var(--muted)}
 .areas-table td.actions{display:table-cell}
 .areas-table .row-actions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+
+/* Results desk search: filtered-out cards must hide despite their flex display */
+.result-desk-card[hidden]{display:none}
