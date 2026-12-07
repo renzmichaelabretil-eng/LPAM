@@ -85,13 +85,21 @@ const SPORTICON_FILES = [
     'wrestling'     => 'wrestling.svg',
 ];
 
-/** Sports with their own pictogram in assets/sports (black on transparent, tinted by CSS like the others). */
-const LOCAL_SPORT_ICONS = [
-    'archery' => 'assets/sports/archery.png',
-    'arnis' => 'assets/sports/arnis.png',
-    'pencaksilat' => 'assets/sports/pencak-silat.svg',
-    'wushu' => 'assets/sports/wushu.png',
-];
+/**
+ * The meet's own Baybayin-inspired sport icons: brush strokes with a kudlit-mark head,
+ * one SVG per sport in assets/sports, drawn black and tinted by CSS.
+ */
+function baybayin_sport_icon(string $key, int $size): ?string
+{
+    $file = 'assets/sports/' . $key . '.svg';
+    $path = __DIR__ . '/../' . $file;
+    if (!preg_match('/^[a-z]+$/', $key) || !is_file($path)) {
+        return null;
+    }
+    $src = app_url($file) . '?v=' . filemtime($path);
+    return '<img class="sport-pictogram" src="' . htmlspecialchars($src, ENT_QUOTES, 'UTF-8')
+        . '" width="' . $size . '" height="' . $size . '" alt="" aria-hidden="true">';
+}
 
 /** Icon for a sport, matched by name first and by the legacy emoji second. */
 function sport_icon(string $name, string $emoji = '', int $size = 24): string
@@ -119,11 +127,8 @@ function sport_icon(string $name, string $emoji = '', int $size = 24): string
     if (!isset(ICON_PATHS[$key])) {
         $key = icon_from_emoji($emoji);
     }
-    if (isset(LOCAL_SPORT_ICONS[$key])) {
-        $file = LOCAL_SPORT_ICONS[$key];
-        $src = app_url($file) . '?v=' . (@filemtime(__DIR__ . '/../' . $file) ?: 1);
-        return '<img class="sport-pictogram" src="' . htmlspecialchars($src, ENT_QUOTES, 'UTF-8')
-            . '" width="' . $size . '" height="' . $size . '" alt="" aria-hidden="true">';
+    if ($custom = baybayin_sport_icon($key, $size)) {
+        return $custom;
     }
     if (isset(SPORTICON_FILES[$key])) {
         $src = SPORTICON_BASE . SPORTICON_FILES[$key];
