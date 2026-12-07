@@ -6,18 +6,16 @@ require_once __DIR__ . '/includes/sport_details.php';
 $levelKey = strtolower((string)filter_input(INPUT_GET, 'level'));
 $levelKey = array_key_exists($levelKey, MEDAL_TALLY_LEVELS) ? $levelKey : '';
 $levelLabel = MEDAL_TALLY_LEVELS[$levelKey];
-$leaders = medal_standings(null, $levelKey ? $levelLabel : null);
+$podium = medal_standings();
+$leaders = $levelKey ? medal_standings(null, $levelLabel) : $podium;
 $tallyUpdatedAt = medal_tally_updated_at();
-$hasMedals = array_sum(array_map(fn($team) => (int)$team['gold'] + (int)$team['silver'] + (int)$team['bronze'], $leaders)) > 0;
+$hasMedals = array_sum(array_map(fn($team) => (int)$team['gold'] + (int)$team['silver'] + (int)$team['bronze'], $podium)) > 0;
 $sports = db()->query('SELECT * FROM sports WHERE active=1 ORDER BY name')->fetchAll();
 page_head('Medal Tracker', 'medal-tracker');
 ?>
 <div class="medal-tracker">
 <section class="tracker-podium" aria-labelledby="medal-tracker-title">
 <h1 id="medal-tracker-title" class="medal-tracker-title">Medal Tracker</h1>
-<nav class="filters tally-levels" aria-label="Medal tally level">
-<?php foreach (MEDAL_TALLY_LEVELS as $key => $label): ?><a class="filter<?= $key === $levelKey ? ' selected' : '' ?>" href="<?= htmlspecialchars(app_url('medal-tracker.php') . ($key ? '?level=' . $key : '')) ?>"<?= $key === $levelKey ? ' aria-current="page"' : '' ?>><?= $label ?></a><?php endforeach; ?>
-</nav>
 <div class="medal-podium<?= $hasMedals ? '' : ' is-empty' ?>" role="group" aria-label="Top three delegations">
 <?php if (!$hasMedals): ?>
 <div class="podium-placeholder">
@@ -26,7 +24,7 @@ page_head('Medal Tracker', 'medal-tracker');
 <span>Verified results will appear here as events conclude.</span>
 </div>
 <?php else: foreach ([[1,'silver'],[0,'gold'],[2,'bronze']] as [$idx,$tier]):
-    $t = $leaders[$idx] ?? null;
+    $t = $podium[$idx] ?? null;
     $logo = $t ? area_logo_path($t['team']) : null; ?>
 <div class="podium <?= $tier ?>">
 <div class="podium-top">
@@ -45,7 +43,10 @@ page_head('Medal Tracker', 'medal-tracker');
 <?php endif; ?>
 </div>
 </section>
-<section>
+<section id="medal-table">
+<nav class="filters tally-levels" aria-label="Medal tally level">
+<?php foreach (MEDAL_TALLY_LEVELS as $key => $label): ?><a class="filter<?= $key === $levelKey ? ' selected' : '' ?>" href="<?= htmlspecialchars(app_url('medal-tracker.php') . ($key ? '?level=' . $key : '') . '#medal-table') ?>"<?= $key === $levelKey ? ' aria-current="page"' : '' ?>><?= $label ?></a><?php endforeach; ?>
+</nav>
 <div class="section-heading">
 <div><h2 class="section-title"><?= $levelKey ? $levelLabel . ' Medal Table' : 'Official Medal Table' ?></h2><p class="tally-note"><?= $levelKey ? $levelLabel . ' events only · ' : '' ?>Ranked by Gold, then Silver, then Bronze · Final / verified events only<?= $tallyUpdatedAt ? ' · Updated ' . htmlspecialchars(date('M j, g:i A', strtotime($tallyUpdatedAt))) : '' ?></p></div>
 <a href="<?= app_url('results.php') ?>">View all results <span class="arr"><?= icon("arrow",14) ?></span></a>
