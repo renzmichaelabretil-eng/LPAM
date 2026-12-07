@@ -3,6 +3,8 @@ require_once __DIR__ . '/db.php';
 
 const STORED_RESULT_PHOTO = 'db';
 const MAX_ATHLETES_PER_MEDAL = 30;
+/** Form value for a result where no bronze medal is given; stored as an empty bronze. */
+const NO_BRONZE_AWARDED = 'none';
 
 function result_athlete_names(?string $names): array
 {

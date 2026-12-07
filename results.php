@@ -78,7 +78,7 @@ foreach ($events as $e):
             $athletes = $entry['athletes'];
             $isTeam = count($athletes) > 1;
             $coach = $entry['coach'];
-            $name = ($isTeam ? $team : ($athletes[0] ?? $team)) ?: 'Winner details pending';
+            $name = ($isTeam ? $team : ($athletes[0] ?? $team)) ?: ($e['gold_team'] ? 'Not awarded' : 'Winner details pending');
             $medalLabel = $label . ($isTeam ? ' medal team' : ' medalist') . ($entry['tie'] ? ' (tied)' : '');
             $photo = result_photo_url($entry['photo'], (int)$e['id'], $medal);
             $details = [
