@@ -1067,3 +1067,20 @@ footer{background:linear-gradient(180deg,#087d24,#055a1a);color:#fff;padding:18p
   .pe-state{grid-column:1;width:auto}
   .pe-action{grid-column:2;grid-row:2 / 4;align-self:center;width:auto}
 }
+
+/* ===== Sports icon library (Sports Details page) ===== */
+.icon-library{margin:38px 0 10px;scroll-margin-top:90px}
+.icon-library-note{max-width:760px;margin:6px 0 0;color:#4f6654;font-size:14px;line-height:1.55}
+.icon-library-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:18px}
+.icon-library-item{margin:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 12px 14px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 18px rgba(31,90,41,.07);transition:transform .2s var(--ease),box-shadow .2s}
+.icon-library-item:hover{transform:translateY(-3px);box-shadow:0 12px 26px rgba(31,90,41,.14)}
+.icon-library-art{display:grid;place-items:center;width:104px;height:104px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#f4faf2,#e6f2e2)}
+.icon-library-art .sport-pictogram{width:72px;height:72px}
+.icon-library-item figcaption{font:800 19px/1.1 'Barlow Condensed',Impact,sans-serif;color:#173d20;text-align:center}
+.icon-library-download{font-size:11px;font-weight:800;color:var(--green);text-decoration:none;padding:5px 11px;border:1px solid #b7dcb3;border-radius:99px}
+.icon-library-download:hover{background:var(--green);color:#fff;border-color:var(--green)}
+@media (max-width:560px){
+  .icon-library-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .icon-library-art{width:84px;height:84px}
+  .icon-library-art .sport-pictogram{width:58px;height:58px}
+}

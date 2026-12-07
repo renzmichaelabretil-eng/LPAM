@@ -102,7 +102,8 @@ function baybayin_sport_icon(string $key, int $size): ?string
 }
 
 /** Icon for a sport, matched by name first and by the legacy emoji second. */
-function sport_icon(string $name, string $emoji = '', int $size = 24): string
+/** The icon key for a sport name (falls back to the legacy emoji, then the trophy). */
+function sport_icon_key(string $name, string $emoji = ''): string
 {
     $key = icon_key($name);
     // Division labels (for example, "Basketball 5x5 (Sec.)") should still
@@ -124,9 +125,19 @@ function sport_icon(string $name, string $emoji = '', int $size = 24): string
             break;
         }
     }
-    if (!isset(ICON_PATHS[$key])) {
-        $key = icon_from_emoji($emoji);
-    }
+    return isset(ICON_PATHS[$key]) ? $key : icon_from_emoji($emoji);
+}
+
+/** Path of a sport's Baybayin icon file (relative to the app root), or null if it has none. */
+function sport_icon_file(string $name, string $emoji = ''): ?string
+{
+    $file = 'assets/sports/' . sport_icon_key($name, $emoji) . '.svg';
+    return is_file(__DIR__ . '/../' . $file) ? $file : null;
+}
+
+function sport_icon(string $name, string $emoji = '', int $size = 24): string
+{
+    $key = sport_icon_key($name, $emoji);
     if ($custom = baybayin_sport_icon($key, $size)) {
         return $custom;
     }
