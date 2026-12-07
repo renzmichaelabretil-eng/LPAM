@@ -5,10 +5,11 @@ $pdo=db();
 $sports=$pdo->query('SELECT * FROM sports WHERE active=1 ORDER BY name')->fetchAll();
 $id=filter_input(INPUT_GET,'sport',FILTER_VALIDATE_INT);
 $sql="SELECT r.*,e.*,s.name AS sport_name,s.icon FROM events e JOIN sports s ON s.id=e.sport_id
-    LEFT JOIN results r ON r.event_id=e.id AND e.status='final' AND r.publication_state IN ('published','locked')";
+    LEFT JOIN results r ON r.event_id=e.id AND e.status='final' AND r.publication_state IN ('published','locked')
+    WHERE e.archived_at IS NULL AND e.status<>'archived'";
 $params=[];
 if($id) {
-    $sql.=' WHERE e.sport_id=?';
+    $sql.=' AND e.sport_id=?';
     $params[]=$id;
 }
 $sql.=" ORDER BY CASE
