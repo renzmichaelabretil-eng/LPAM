@@ -378,7 +378,7 @@ page_head('Medal Consolidation');
 <section class="consolidation-tally">
     <div class="directory-heading"><h2>Medal tally by area</h2><p><?= htmlspecialchars(trim(($selectedSport['name'] ?? 'All sports') . ' · ' . ($category ?? 'All categories'))) ?></p></div>
     <div class="table-card leaderboard"><table class="score-table">
-        <thead><tr><th>Rank</th><th>Area</th><th class="c"><?= medal_icon('gold', 22) ?><span>Gold</span></th><th class="c"><?= medal_icon('silver', 22) ?><span>Silver</span></th><th class="c"><?= medal_icon('bronze', 22) ?><span>Bronze</span></th><th class="c">Total</th></tr></thead>
+        <thead><tr><th><span class="th-pill">Rank</span></th><th><span class="th-pill">Area</span></th><th class="c"><?= medal_icon('gold', 22) ?><span>Gold</span></th><th class="c"><?= medal_icon('silver', 22) ?><span>Silver</span></th><th class="c"><?= medal_icon('bronze', 22) ?><span>Bronze</span></th><th class="c"><span class="th-pill">Total</span></th></tr></thead>
         <tbody>
         <?php $rank = 0; foreach ($tally as $team => $row): $rank++; $tier = $rank <= 3 ? ['', 'gold', 'silver', 'bronze'][$rank] : ''; ?>
             <tr class="<?= area_brand_class($team) ?>">

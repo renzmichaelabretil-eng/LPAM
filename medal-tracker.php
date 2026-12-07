@@ -55,12 +55,12 @@ page_head('Medal Tracker', 'medal-tracker');
 <table class="score-table">
 <thead>
 <tr>
-<th>Rank</th>
-<th>Delegation</th>
+<th><span class="th-pill">Rank</span></th>
+<th><span class="th-pill">Area</span></th>
 <th class="c"><?= medal_icon('gold',22) ?><span>Gold</span></th>
 <th class="c"><?= medal_icon('silver',22) ?><span>Silver</span></th>
 <th class="c"><?= medal_icon('bronze',22) ?><span>Bronze</span></th>
-<th class="c">Total</th>
+<th class="c"><span class="th-pill">Total</span></th>
 </tr>
 </thead>
 <tbody>
