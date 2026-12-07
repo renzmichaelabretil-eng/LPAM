@@ -87,6 +87,7 @@ const SPORTICON_FILES = [
 
 /** Sports with their own pictogram in assets/sports (black on transparent, tinted by CSS like the others). */
 const LOCAL_SPORT_ICONS = [
+    'pencaksilat' => 'assets/sports/pencak-silat.svg',
     'wushu' => 'assets/sports/wushu.png',
 ];
 
