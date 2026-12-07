@@ -38,9 +38,10 @@ function render_consolidation_groups(array $groups, callable $formatTime, bool $
                         <?php else: ?>
                             <ul class="medal-card-medals">
                             <?php foreach (CONSOLIDATION_MEDALS as $medal => $label):
-                                $team = $event[$medal . '_team'];
-                                $athletes = result_athlete_names($event[$medal . '_player']);
-                                $photo = $team ? result_photo_url($event[$medal . '_photo'], (int)$event['id'], $medal) : null;
+                                foreach (medal_entries($event, $medal) ?: [['team' => '', 'athletes' => [], 'coach' => '', 'photo' => null, 'tie' => false]] as $entry):
+                                $team = $entry['team'];
+                                $athletes = $entry['athletes'];
+                                $photo = $team ? result_photo_url($entry['photo'], (int)$event['id'], $medal) : null;
                                 $photoAlt = 'Photo of ' . (count($athletes) === 1 ? $athletes[0] : $team . ' ' . $label . ' winners'); ?>
                                 <li class="medal-card-medal">
                                     <?php if ($photo): ?>
@@ -51,15 +52,15 @@ function render_consolidation_groups(array $groups, callable $formatTime, bool $
                                         <span class="medal-card-photo is-empty" title="No photo uploaded"><?= medal_icon($medal, 22) ?></span>
                                     <?php endif; ?>
                                     <div>
-                                        <span class="medal-card-label"><?= medal_icon($medal, 14) ?><?= $label ?></span>
+                                        <span class="medal-card-label"><?= medal_icon($medal, 14) ?><?= $label ?><?= $entry['tie'] ? ' (tied)' : '' ?></span>
                                         <?php if ($team): ?>
                                             <strong><?= htmlspecialchars($team) ?></strong>
                                             <?php if ($athletes): ?><span><?= htmlspecialchars(implode(', ', $athletes)) ?></span><?php endif; ?>
-                                            <?php if ($event[$medal . '_coach']): ?><small>Coach: <?= htmlspecialchars($event[$medal . '_coach']) ?></small><?php endif; ?>
+                                            <?php if ($entry['coach']): ?><small>Coach: <?= htmlspecialchars($entry['coach']) ?></small><?php endif; ?>
                                         <?php else: ?><span class="consolidation-none">Not awarded</span><?php endif; ?>
                                     </div>
                                 </li>
-                            <?php endforeach; ?>
+                            <?php endforeach; endforeach; ?>
                             </ul>
                         <?php endif; ?>
                         <?php if ($event['submitted_at'] || $event['publication_state'] === 'locked'): ?>
@@ -90,12 +91,14 @@ function render_consolidation_groups(array $groups, callable $formatTime, bool $
                         </td>
                         <?php if (!$event['is_final']): ?>
                             <td colspan="3" class="consolidation-pending">Results pending</td>
-                        <?php else: foreach (array_keys(CONSOLIDATION_MEDALS) as $medal):
-                            $team = $event[$medal . '_team'];
-                            $athletes = result_athlete_names($event[$medal . '_player']);
-                            $photo = $team ? result_photo_url($event[$medal . '_photo'], (int)$event['id'], $medal) : null;
-                            $photoAlt = 'Photo of ' . (count($athletes) === 1 ? $athletes[0] : $team . ' ' . CONSOLIDATION_MEDALS[$medal] . ' winners'); ?>
+                        <?php else: foreach (array_keys(CONSOLIDATION_MEDALS) as $medal): ?>
                             <td class="consolidation-winner">
+                            <?php foreach (medal_entries($event, $medal) ?: [['team' => '', 'athletes' => [], 'coach' => '', 'photo' => null, 'tie' => false]] as $entry):
+                                $team = $entry['team'];
+                                $athletes = $entry['athletes'];
+                                $photo = $team ? result_photo_url($entry['photo'], (int)$event['id'], $medal) : null;
+                                $photoAlt = 'Photo of ' . (count($athletes) === 1 ? $athletes[0] : $team . ' ' . CONSOLIDATION_MEDALS[$medal] . ' winners'); ?>
+                                <?php if ($entry['tie']): ?><small class="consolidation-flag">Tied</small><?php endif; ?>
                                 <?php if ($team): ?>
                                     <?php if ($photo && $report): ?>
                                         <img class="consolidation-photo" src="<?= htmlspecialchars($photo) ?>" alt="<?= htmlspecialchars($photoAlt) ?>">
@@ -106,9 +109,10 @@ function render_consolidation_groups(array $groups, callable $formatTime, bool $
                                     <?php endif; ?>
                                     <strong><?= htmlspecialchars($team) ?></strong>
                                     <?php if ($athletes): ?><span><?= htmlspecialchars(implode(', ', $athletes)) ?></span><?php endif; ?>
-                                    <?php if ($event[$medal . '_coach']): ?><small>Coach: <?= htmlspecialchars($event[$medal . '_coach']) ?></small><?php endif; ?>
-                                    <?php if (!$photo): ?><small class="consolidation-none">No photo uploaded</small><?php endif; ?>
+                                    <?php if ($entry['coach']): ?><small>Coach: <?= htmlspecialchars($entry['coach']) ?></small><?php endif; ?>
+                                    <?php if (!$photo && !$entry['tie']): ?><small class="consolidation-none">No photo uploaded</small><?php endif; ?>
                                 <?php else: ?><span class="consolidation-none">Not awarded</span><?php endif; ?>
+                            <?php endforeach; ?>
                             </td>
                         <?php endforeach; endif; ?>
                     </tr>
@@ -132,6 +136,8 @@ $sql = "SELECT e.id, e.sport_id, e.name, e.division, e.category, e.gender, e.eve
         s.name AS sport_name, s.icon, r.publication_state, r.updated_at AS result_updated_at,
         r.gold_team, r.gold_player, r.gold_coach, r.gold_photo, r.silver_team, r.silver_player, r.silver_coach, r.silver_photo,
         r.bronze_team, r.bronze_player, r.bronze_coach, r.bronze_photo,
+        r.gold_tie_team, r.gold_tie_player, r.gold_tie_coach, r.silver_tie_team, r.silver_tie_player, r.silver_tie_coach,
+        r.bronze_tie_team, r.bronze_tie_player, r.bronze_tie_coach,
         (SELECT MIN(a.created_at) FROM result_audits a WHERE a.event_id=e.id AND a.action='published') AS submitted_at,
         (SELECT ad.name FROM result_audits a LEFT JOIN admins ad ON ad.id=a.admin_id
             WHERE a.event_id=e.id AND a.action='published' ORDER BY a.created_at, a.id LIMIT 1) AS submitted_by_name,
@@ -161,10 +167,10 @@ foreach ($stmt->fetchAll() as $event) {
     if ($event['is_final']) {
         $finalCount++;
         foreach (array_keys(CONSOLIDATION_MEDALS) as $medal) {
-            $team = $event[$medal . '_team'];
-            if (!$team) continue;
-            $tally[$team] ??= ['gold' => 0, 'silver' => 0, 'bronze' => 0];
-            $tally[$team][$medal]++;
+            foreach (medal_entries($event, $medal) as $entry) {
+                $tally[$entry['team']] ??= ['gold' => 0, 'silver' => 0, 'bronze' => 0];
+                $tally[$entry['team']][$medal]++;
+            }
         }
     }
     $sportKey = (int)$event['sport_id'];
@@ -203,9 +209,11 @@ if (($_GET['export'] ?? '') === 'csv') {
                     continue;
                 }
                 foreach (CONSOLIDATION_MEDALS as $medal => $label) {
-                    fputcsv($out, [...$base, $label, $event[$medal . '_team'], implode('; ', result_athlete_names($event[$medal . '_player'])),
-                        $event[$medal . '_coach'], $event['publication_state'] === 'locked' ? 'Final (corrected)' : 'Final',
-                        $formatTime($event['submitted_at']), $event['submitted_by_name'] ?? '', $formatTime($event['corrected_at'])]);
+                    foreach (medal_entries($event, $medal) ?: [['team' => '', 'athletes' => [], 'coach' => '', 'tie' => false]] as $entry) {
+                        fputcsv($out, [...$base, $label . ($entry['tie'] ? ' (tied)' : ''), $entry['team'], implode('; ', $entry['athletes']),
+                            $entry['coach'], $event['publication_state'] === 'locked' ? 'Final (corrected)' : 'Final',
+                            $formatTime($event['submitted_at']), $event['submitted_by_name'] ?? '', $formatTime($event['corrected_at'])]);
+                    }
                 }
             }
         }

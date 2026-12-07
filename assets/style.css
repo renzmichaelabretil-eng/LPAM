@@ -958,3 +958,9 @@ footer{background:linear-gradient(180deg,#087d24,#055a1a);color:#fff;padding:18p
 
 /* Results desk search: filtered-out cards must hide despite their flex display */
 .result-desk-card[hidden]{display:none}
+
+/* Tied winner (two athletes or teams share one medal) */
+.tie-entry{margin-top:4px;padding:10px 12px;border:1px dashed #cfe5cb;border-radius:10px;background:rgba(255,255,255,.6)}
+.tie-entry summary{cursor:pointer;font-size:13px;font-weight:800;color:var(--green-dark)}
+.tie-entry summary small{font-weight:600;color:var(--muted)}
+.tie-entry[open] summary{margin-bottom:10px}

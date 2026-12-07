@@ -10,6 +10,29 @@ function result_athlete_names(?string $names): array
     return preg_split('/\r?\n/', trim($names ?? ''), -1, PREG_SPLIT_NO_EMPTY) ?: [];
 }
 
+/**
+ * Everyone who won one medal of an event: the main winner, plus a tied winner when two
+ * athletes or teams share the medal (for example two golds after a dead heat).
+ * Only the main winner carries a photo.
+ */
+function medal_entries(array $row, string $medal): array
+{
+    $entries = [];
+    if (!empty($row[$medal . '_team'])) {
+        $entries[] = [
+            'team' => $row[$medal . '_team'], 'athletes' => result_athlete_names($row[$medal . '_player'] ?? null),
+            'coach' => $row[$medal . '_coach'] ?? '', 'photo' => $row[$medal . '_photo'] ?? null, 'tie' => false,
+        ];
+    }
+    if (!empty($row[$medal . '_tie_team'])) {
+        $entries[] = [
+            'team' => $row[$medal . '_tie_team'], 'athletes' => result_athlete_names($row[$medal . '_tie_player'] ?? null),
+            'coach' => $row[$medal . '_tie_coach'] ?? '', 'photo' => null, 'tie' => true,
+        ];
+    }
+    return $entries;
+}
+
 function result_photo_url(?string $photo, int $eventId, string $medal): ?string
 {
     if (!$photo) return null;
@@ -84,12 +107,21 @@ function medal_standings(?int $sportId = null): array
                 UNION ALL
                 SELECT r.bronze_team, 0, 0, 1 FROM results r JOIN events e ON e.id=r.event_id
                 WHERE e.status='final' AND r.publication_state IN ('published','locked') AND r.bronze_team IS NOT NULL{$sportFilter}
+                UNION ALL
+                SELECT r.gold_tie_team, 1, 0, 0 FROM results r JOIN events e ON e.id=r.event_id
+                WHERE e.status='final' AND r.publication_state IN ('published','locked') AND r.gold_tie_team IS NOT NULL{$sportFilter}
+                UNION ALL
+                SELECT r.silver_tie_team, 0, 1, 0 FROM results r JOIN events e ON e.id=r.event_id
+                WHERE e.status='final' AND r.publication_state IN ('published','locked') AND r.silver_tie_team IS NOT NULL{$sportFilter}
+                UNION ALL
+                SELECT r.bronze_tie_team, 0, 0, 1 FROM results r JOIN events e ON e.id=r.event_id
+                WHERE e.status='final' AND r.publication_state IN ('published','locked') AND r.bronze_tie_team IS NOT NULL{$sportFilter}
             ) medals GROUP BY team
         ) m ON m.team=d.name
         WHERE d.active=1
         ORDER BY gold DESC, silver DESC, bronze DESC, d.name";
     $statement = db()->prepare($sql);
-    $statement->execute($sportId ? [$sportId, $sportId, $sportId] : []);
+    $statement->execute($sportId ? array_fill(0, 6, $sportId) : []);
     return $statement->fetchAll();
 }
 

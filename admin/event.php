@@ -33,10 +33,10 @@ try {
         http_response_code(403);
         exit('You do not have permission to edit this event.');
     }
-    if (!array_key_exists('publication_state', $event) || !array_key_exists('revision', $event) || !array_key_exists('gold_coach', $event)) {
+    if (!array_key_exists('publication_state', $event) || !array_key_exists('revision', $event) || !array_key_exists('gold_coach', $event) || !array_key_exists('gold_tie_team', $event)) {
         error_log('LPAM winner entry: required columns from 2026-11-28-result-workflow.sql are missing.');
         http_response_code(503);
-        exit('Winner entry is unavailable. The database is missing columns from the 2026-11-28 results workflow migration.');
+        exit('Winner entry is unavailable. The database is missing result columns (results workflow or tied-medal migration).');
     }
     $areaNames = array_column(delegations(), 'name');
 } catch (Throwable $exception) {
@@ -54,9 +54,12 @@ $isArchived = $event['archived_at'] !== null || $event['status'] === 'archived';
 $canEdit = !$isArchived && (!$isPublished || $correctionMode);
 $values = $event;
 $athletes = [];
+$tieAthletes = [];
 foreach ($medals as $medal => $label) {
     $athletes[$medal] = result_athlete_names($event[$medal . '_player']);
+    $tieAthletes[$medal] = result_athlete_names($event[$medal . '_tie_player'] ?? null);
 }
+$cleanNames = fn(array $names) => array_values(array_filter(array_map('trim', $names), fn($name) => $name !== ''));
 $confirmed = false;
 $error = '';
 
@@ -64,7 +67,7 @@ if ($isPost) {
     $action = $_POST['action'] ?? '';
     $confirmed = ($_POST['confirm_final'] ?? '') === '1';
     foreach ($medals as $medal => $label) {
-        foreach (['team', 'coach'] as $field) {
+        foreach (['team', 'coach', 'tie_team', 'tie_coach'] as $field) {
             $key = $medal . '_' . $field;
             $values[$key] = is_string($_POST[$key] ?? null) ? $_POST[$key] : '';
         }
@@ -72,6 +75,11 @@ if ($isPost) {
         $athletes[$medal] = array_map(
             fn($name) => is_string($name) ? $name : '',
             array_slice(array_values($submitted), 0, MAX_ATHLETES_PER_MEDAL + 1)
+        );
+        $submittedTie = (array)($_POST[$medal . '_tie_player'] ?? []);
+        $tieAthletes[$medal] = array_map(
+            fn($name) => is_string($name) ? $name : '',
+            array_slice(array_values($submittedTie), 0, MAX_ATHLETES_PER_MEDAL + 1)
         );
     }
 
@@ -111,6 +119,29 @@ if ($isPost) {
             $data[$medal . '_coach'] = trim($values[$medal . '_coach']);
             if (mb_strlen($data[$medal . '_coach']) > 150) {
                 throw new DomainException("The $label coach name must be 150 characters or fewer.");
+            }
+            // Optional tied winner who shares this medal (for example a dead heat for gold).
+            $tieTeam = trim($values[$medal . '_tie_team']);
+            $tieNames = $cleanNames($tieAthletes[$medal]);
+            if ($tieTeam !== '' && !in_array($tieTeam, $areaNames, true)) {
+                throw new DomainException('Select an official Area for the tied ' . strtolower($label) . ' winner.');
+            }
+            if ($tieTeam === '' && ($tieNames || trim($values[$medal . '_tie_coach']) !== '')) {
+                throw new DomainException('Select an Area for the tied ' . strtolower($label) . ' winner, or clear the tied winner fields.');
+            }
+            if ($tieTeam !== '' && (count($tieNames) > $athletesPerMedal || ($action !== 'draft' && $athletesPerMedal > 1 && count($tieNames) !== $athletesPerMedal))) {
+                throw new DomainException("Enter $athletesPerMedal athlete names for the tied $label winner.");
+            }
+            foreach ($tieNames as $name) {
+                if (mb_strlen($name) > 150 || preg_match('/\R/u', $name)) {
+                    throw new DomainException("Each tied $label athlete name must fit on one line and be 150 characters or fewer.");
+                }
+            }
+            $data[$medal . '_tie_team'] = $tieTeam === '' ? null : $tieTeam;
+            $data[$medal . '_tie_player'] = $tieTeam === '' ? null : implode("\n", $tieNames);
+            $data[$medal . '_tie_coach'] = $tieTeam === '' ? null : trim($values[$medal . '_tie_coach']);
+            if (mb_strlen((string)$data[$medal . '_tie_coach']) > 150) {
+                throw new DomainException("The tied $label coach name must be 150 characters or fewer.");
             }
             $photos[$medal] = read_result_photo_upload($medal, $label);
             $data[$medal . '_photo'] = $event[$medal . '_photo'];
@@ -159,12 +190,14 @@ page_head($isPublished && !$correctionMode ? 'View Result' : 'Enter Winners');
     <?php if ($error): ?><div class="notice error" role="alert"><?= htmlspecialchars($error) ?></div><?php endif; ?>
     <div class="verified-medals">
         <?php foreach ($medals as $medal => $label): ?>
-            <div class="<?= $medal ?>"><?= medal_icon($medal, 21) ?><b><?= $label ?></b>
-                <span><?= htmlspecialchars($event[$medal . '_team'] ?? '') ?>
-                    <?php if ($athletes[$medal]): ?> · <?= htmlspecialchars(implode(' · ', $athletes[$medal])) ?><?php endif; ?>
-                    <?php if ($coach = $event[$medal . '_coach'] ?? ''): ?> · Coach <?= htmlspecialchars($coach) ?><?php endif; ?>
+            <?php foreach (medal_entries($event, $medal) ?: [['team' => '', 'athletes' => [], 'coach' => '', 'tie' => false]] as $entry): ?>
+            <div class="<?= $medal ?>"><?= medal_icon($medal, 21) ?><b><?= $label ?><?= $entry['tie'] ? ' (tied)' : '' ?></b>
+                <span><?= htmlspecialchars($entry['team']) ?>
+                    <?php if ($entry['athletes']): ?> · <?= htmlspecialchars(implode(' · ', $entry['athletes'])) ?><?php endif; ?>
+                    <?php if ($entry['coach']): ?> · Coach <?= htmlspecialchars($entry['coach']) ?><?php endif; ?>
                 </span>
             </div>
+            <?php endforeach; ?>
         <?php endforeach; ?>
     </div>
     <div class="form-actions">
@@ -211,6 +244,32 @@ page_head($isPublished && !$correctionMode ? 'View Result' : 'Enter Winners');
                 <label for="<?= $medal ?>-coach">Coach name <small>(optional)</small></label>
                 <input id="<?= $medal ?>-coach" name="<?= $medal ?>_coach" maxlength="150" value="<?= htmlspecialchars($values[$medal . '_coach'] ?? '') ?>">
             </div>
+            <?php $tieTeam = $values[$medal . '_tie_team'] ?? ''; ?>
+            <details class="tie-entry" <?= ($tieTeam !== '' || $cleanNames($tieAthletes[$medal])) ? 'open' : '' ?>>
+                <summary>Tied winner <small>(only if two share this <?= strtolower($label) ?> medal)</small></summary>
+                <div class="field">
+                    <label for="<?= $medal ?>-tie-team">Area of tied winner</label>
+                    <select id="<?= $medal ?>-tie-team" name="<?= $medal ?>_tie_team">
+                        <option value="">No tie</option>
+                        <?php if ($tieTeam !== '' && !in_array($tieTeam, $areaNames, true)): ?>
+                            <option selected value="<?= htmlspecialchars($tieTeam) ?>"><?= htmlspecialchars($tieTeam) ?> (unavailable)</option>
+                        <?php endif; ?>
+                        <?php foreach ($areaNames as $area): ?>
+                            <option value="<?= htmlspecialchars($area) ?>" <?= $tieTeam === $area ? 'selected' : '' ?>><?= htmlspecialchars($area) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?php for ($slot = 0; $slot < max($athletesPerMedal, count($tieAthletes[$medal])); $slot++): ?>
+                    <div class="field">
+                        <label for="<?= $medal ?>-tie-player-<?= $slot ?>"><?= $athletesPerMedal > 1 ? 'Tied athlete ' . ($slot + 1) : 'Tied athlete name' ?></label>
+                        <input id="<?= $medal ?>-tie-player-<?= $slot ?>" name="<?= $medal ?>_tie_player[]" maxlength="150" value="<?= htmlspecialchars($tieAthletes[$medal][$slot] ?? '') ?>">
+                    </div>
+                <?php endfor; ?>
+                <div class="field">
+                    <label for="<?= $medal ?>-tie-coach">Tied winner's coach <small>(optional)</small></label>
+                    <input id="<?= $medal ?>-tie-coach" name="<?= $medal ?>_tie_coach" maxlength="150" value="<?= htmlspecialchars($values[$medal . '_tie_coach'] ?? '') ?>">
+                </div>
+            </details>
             <div class="photo-capture">
                 <label for="<?= $medal ?>-photo"><?= $athletesPerMedal > 1 ? 'Team photo' : 'Winner photo' ?></label>
                 <?php if ($photo): ?>

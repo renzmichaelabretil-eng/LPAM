@@ -72,13 +72,14 @@ foreach ($events as $e):
     <?php if ($hasWinners): ?>
         <ul class="winners" aria-label="Medal winners" role="list">
         <?php foreach (['gold' => 'Gold', 'silver' => 'Silver', 'bronze' => 'Bronze'] as $medal => $label):
-            $team = $e[$medal . '_team'] ?? '';
-            $athletes = result_athlete_names($e[$medal . '_player']);
+            foreach (medal_entries($e, $medal) ?: [['team' => '', 'athletes' => [], 'coach' => '', 'photo' => null, 'tie' => false]] as $entry):
+            $team = $entry['team'];
+            $athletes = $entry['athletes'];
             $isTeam = count($athletes) > 1;
-            $coach = $e[$medal . '_coach'];
+            $coach = $entry['coach'];
             $name = ($isTeam ? $team : ($athletes[0] ?? $team)) ?: 'Winner details pending';
-            $medalLabel = $label . ($isTeam ? ' medal team' : ' medalist');
-            $photo = result_photo_url($e[$medal . '_photo'], (int)$e['id'], $medal);
+            $medalLabel = $label . ($isTeam ? ' medal team' : ' medalist') . ($entry['tie'] ? ' (tied)' : '');
+            $photo = result_photo_url($entry['photo'], (int)$e['id'], $medal);
             $details = [
                 'medal' => $medal, 'medalLabel' => $medalLabel, 'name' => $name, 'athletes' => $isTeam ? $athletes : null,
                 'area' => $team, 'coach' => $coach, 'photo' => $photo,
@@ -110,7 +111,7 @@ foreach ($events as $e):
                     </a>
                 <?php endif; ?>
             </li>
-        <?php endforeach; ?>
+        <?php endforeach; endforeach; ?>
         </ul>
     <?php else: ?>
         <p class="event-result-pending">Results pending verification</p>
