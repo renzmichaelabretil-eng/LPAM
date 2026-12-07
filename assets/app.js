@@ -418,3 +418,32 @@ if (window.presenceUrl && window.csrfToken) {
     setInterval(sendPresence, 120000);
     document.addEventListener('visibilitychange', sendPresence);
 }
+
+// Results progress board: filter sports by status and search by sport or event name.
+document.querySelectorAll('[data-progress-controls]').forEach(controls => {
+    const cards = Array.from(document.querySelectorAll('[data-progress-card]'));
+    const buttons = Array.from(controls.querySelectorAll('[data-progress-filter]'));
+    const search = controls.querySelector('[data-progress-search]');
+    const empty = document.querySelector('[data-progress-empty]');
+    let filter = 'all';
+    const render = () => {
+        const term = (search?.value || '').trim().toLowerCase();
+        let shown = 0;
+        cards.forEach(card => {
+            const status = card.dataset.status;
+            const statusMatch = filter === 'all' || (filter === 'complete' ? status === 'complete' : status !== 'complete');
+            card.hidden = !(statusMatch && card.dataset.search.includes(term));
+            if (!card.hidden) shown++;
+        });
+        if (empty) empty.hidden = shown > 0;
+    };
+    buttons.forEach(button => button.addEventListener('click', () => {
+        filter = button.dataset.progressFilter;
+        buttons.forEach(other => {
+            other.classList.toggle('selected', other === button);
+            other.setAttribute('aria-pressed', String(other === button));
+        });
+        render();
+    }));
+    search?.addEventListener('input', render);
+});

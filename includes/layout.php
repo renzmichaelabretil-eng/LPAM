@@ -74,6 +74,7 @@ function page_head(string $title, string $active = ''): void
             <?php if (is_admin()): ?>
                 <a href="<?= app_url() ?>">Public portal ↗</a>
                 <?php if (can_access_results_desk()): ?><a class="<?= $isAdminRoute && (in_array($adminPage, ['index.php', 'event.php'], true) || str_ends_with($scriptPath, '/admin/')) ? 'active' : '' ?>" href="<?= app_url('admin/') ?>">Results desk</a><?php endif; ?>
+                <?php if (can_access_results_desk() || can_view_consolidation()): ?><a class="<?= $isAdminRoute && $adminPage === 'progress.php' ? 'active' : '' ?>" href="<?= app_url('admin/progress.php') ?>">Results progress</a><?php endif; ?>
                 <?php if (can_view_consolidation()): ?><a class="<?= $isAdminRoute && $adminPage === 'consolidation.php' ? 'active' : '' ?>" href="<?= app_url('admin/consolidation.php') ?>">Medal consolidation</a><?php endif; ?>
                 <?php if (is_sports_admin()): ?><a class="<?= $isAdminRoute && $adminPage === 'sports.php' ? 'active' : '' ?>" href="<?= app_url('admin/sports.php') ?>">Sports &amp; Events</a><a class="<?= $isAdminRoute && $adminPage === 'entry_review.php' ? 'active' : '' ?>" href="<?= app_url('admin/entry_review.php') ?>">Entry approvals</a><?php endif; ?>
                 <?php if (is_area_coordinator()): ?><a class="<?= $isAdminRoute && $adminPage === 'entries.php' ? 'active' : '' ?>" href="<?= app_url('admin/entries.php') ?>">My entries</a><?php endif; ?>
