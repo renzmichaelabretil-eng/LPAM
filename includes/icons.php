@@ -85,6 +85,11 @@ const SPORTICON_FILES = [
     'wrestling'     => 'wrestling.svg',
 ];
 
+/** Sports with their own pictogram in assets/sports (black on transparent, tinted by CSS like the others). */
+const LOCAL_SPORT_ICONS = [
+    'wushu' => 'assets/sports/wushu.png',
+];
+
 /** Icon for a sport, matched by name first and by the legacy emoji second. */
 function sport_icon(string $name, string $emoji = '', int $size = 24): string
 {
@@ -110,6 +115,12 @@ function sport_icon(string $name, string $emoji = '', int $size = 24): string
     }
     if (!isset(ICON_PATHS[$key])) {
         $key = icon_from_emoji($emoji);
+    }
+    if (isset(LOCAL_SPORT_ICONS[$key])) {
+        $file = LOCAL_SPORT_ICONS[$key];
+        $src = app_url($file) . '?v=' . (@filemtime(__DIR__ . '/../' . $file) ?: 1);
+        return '<img class="sport-pictogram" src="' . htmlspecialchars($src, ENT_QUOTES, 'UTF-8')
+            . '" width="' . $size . '" height="' . $size . '" alt="" aria-hidden="true">';
     }
     if (isset(SPORTICON_FILES[$key])) {
         $src = SPORTICON_BASE . SPORTICON_FILES[$key];
