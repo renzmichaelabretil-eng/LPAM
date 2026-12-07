@@ -56,19 +56,16 @@ $eventLine = function (array $event) use ($eventLabels, $canOpenEvents): void {
     [$category, $gender] = event_category_gender($event);
     $detail = array_filter([$category !== 'Open' ? $category : null, $gender !== 'Open' ? $gender : null, $event['event_type']]);
     $when = $event['state'] === 'final' && $event['result_at']
-        ? 'Result ' . date('M j, g:i A', strtotime($event['result_at']))
+        ? 'Result in ' . date('M j, g:i A', strtotime($event['result_at']))
         : ($event['scheduled_at'] ? date('M j, g:i A', strtotime($event['scheduled_at'])) : 'Schedule TBA'); ?>
-    <li class="progress-event is-<?= $event['state'] ?>">
-        <span class="progress-dot" aria-hidden="true"></span>
-        <div class="progress-event-text">
-            <strong><?= htmlspecialchars($event['name']) ?></strong>
-            <small><?= htmlspecialchars(implode(' · ', array_merge($detail, [$when]))) ?></small>
-        </div>
-        <span class="progress-chip is-<?= $event['state'] ?>"><?= $eventLabels[$event['state']] ?></span>
+    <tr class="is-<?= $event['state'] ?>">
+        <td class="pe-name"><strong><?= htmlspecialchars($event['name']) ?></strong><?php if ($detail): ?><small><?= htmlspecialchars(implode(' · ', $detail)) ?></small><?php endif; ?></td>
+        <td class="pe-when"><?= htmlspecialchars($when) ?></td>
+        <td class="pe-state"><span class="progress-chip is-<?= $event['state'] ?>"><?= $eventLabels[$event['state']] ?></span></td>
         <?php if ($canOpenEvents): ?>
-            <a class="progress-open" href="event.php?id=<?= (int)$event['id'] ?>"><?= $event['state'] === 'final' ? 'View' : 'Enter result' ?></a>
+            <td class="pe-action"><a class="progress-open" href="event.php?id=<?= (int)$event['id'] ?>"><?= $event['state'] === 'final' ? 'View' : 'Enter result' ?></a></td>
         <?php endif; ?>
-    </li>
+    </tr>
 <?php };
 
 page_head('Results Progress');
@@ -96,38 +93,35 @@ page_head('Results Progress');
         <button type="button" class="filter" data-progress-filter="pending" aria-pressed="false">Still pending <span class="filter-count"><?= $statusCounts['progress'] + $statusCounts['none'] ?></span></button>
         <button type="button" class="filter" data-progress-filter="complete" aria-pressed="false">Complete <span class="filter-count"><?= $statusCounts['complete'] ?></span></button>
     </div>
-    <label class="content-search progress-search"><span>Search</span><input type="search" placeholder="Sport or event name" data-progress-search></label>
+    <div class="progress-tools">
+        <label class="content-search progress-search"><span>Search</span><input type="search" placeholder="Sport or event name" data-progress-search></label>
+        <button type="button" class="btn secondary" data-progress-expand aria-pressed="false">Expand all</button>
+    </div>
 </div>
 <?php endif; ?>
 
-<div class="progress-grid" id="progress-list">
+<div class="progress-list-head" aria-hidden="true"><span>Sport</span><span>Progress</span><span>Status</span></div>
+<div class="progress-sports" id="progress-list">
 <?php foreach ($sports as $sport):
-    $pendingEvents = array_filter($sport['events'], fn($event) => $event['state'] !== 'final');
-    $finalEvents = array_filter($sport['events'], fn($event) => $event['state'] === 'final');
+    // Pending events first, so what still needs a result is always at the top.
+    $events = $sport['events'];
+    usort($events, fn($a, $b) => ($a['state'] === 'final') <=> ($b['state'] === 'final'));
     $searchText = strtolower($sport['name'] . ' ' . implode(' ', array_column($sport['events'], 'name'))); ?>
-    <article class="progress-card is-<?= $sport['status'] ?>" data-progress-card data-status="<?= $sport['status'] ?>" data-search="<?= htmlspecialchars($searchText) ?>">
-        <header>
-            <span class="title-ic"><?= sport_icon($sport['name'], $sport['icon'], 22) ?></span>
-            <div>
-                <h2><?= htmlspecialchars($sport['name']) ?></h2>
-                <p><b><?= $sport['final'] ?></b> of <?= $sport['total'] ?> event<?= $sport['total'] === 1 ? '' : 's' ?> final</p>
-            </div>
+    <details class="progress-sport is-<?= $sport['status'] ?>" data-progress-card data-status="<?= $sport['status'] ?>" data-search="<?= htmlspecialchars($searchText) ?>">
+        <summary>
+            <span class="ps-name"><span class="title-ic"><?= sport_icon($sport['name'], $sport['icon'], 22) ?></span><strong><?= htmlspecialchars($sport['name']) ?></strong></span>
+            <span class="ps-progress">
+                <span class="progress-bar" role="progressbar" aria-valuenow="<?= $sport['percent'] ?>" aria-valuemin="0" aria-valuemax="100" aria-label="<?= htmlspecialchars($sport['name']) ?> results final"><i style="width:<?= $sport['percent'] ?>%"></i></span>
+                <span class="ps-count"><b><?= $sport['final'] ?></b> / <?= $sport['total'] ?> final<?php if ($sport['pending']): ?> · <em><?= $sport['pending'] ?> pending</em><?php endif; ?></span>
+            </span>
             <span class="progress-status is-<?= $sport['status'] ?>"><?= $statusLabels[$sport['status']] ?></span>
-        </header>
-        <div class="progress-bar" role="progressbar" aria-valuenow="<?= $sport['percent'] ?>" aria-valuemin="0" aria-valuemax="100" aria-label="<?= htmlspecialchars($sport['name']) ?> results final"><i style="width:<?= $sport['percent'] ?>%"></i></div>
-        <?php if ($pendingEvents): ?>
-            <details class="progress-list" <?= count($pendingEvents) <= 4 ? 'open' : '' ?>>
-                <summary>Pending <span><?= count($pendingEvents) ?></span></summary>
-                <ul><?php foreach ($pendingEvents as $event) $eventLine($event); ?></ul>
-            </details>
-        <?php endif; ?>
-        <?php if ($finalEvents): ?>
-            <details class="progress-list is-done" <?= !$pendingEvents && count($finalEvents) <= 4 ? 'open' : '' ?>>
-                <summary>Final results <span><?= count($finalEvents) ?></span></summary>
-                <ul><?php foreach ($finalEvents as $event) $eventLine($event); ?></ul>
-            </details>
-        <?php endif; ?>
-    </article>
+            <span class="ps-toggle" aria-hidden="true"></span>
+        </summary>
+        <table class="progress-events">
+            <thead><tr><th>Event</th><th>Schedule / result time</th><th>Status</th><?php if ($canOpenEvents): ?><th><span class="sr-only">Action</span></th><?php endif; ?></tr></thead>
+            <tbody><?php foreach ($events as $event) $eventLine($event); ?></tbody>
+        </table>
+    </details>
 <?php endforeach; ?>
 </div>
 <p class="empty" data-progress-empty <?= $sports ? 'hidden' : '' ?>><?= $sports ? 'No sports match this filter.' : 'No events are assigned to you yet.' ?></p>

@@ -434,9 +434,18 @@ document.querySelectorAll('[data-progress-controls]').forEach(controls => {
             const statusMatch = filter === 'all' || (filter === 'complete' ? status === 'complete' : status !== 'complete');
             card.hidden = !(statusMatch && card.dataset.search.includes(term));
             if (!card.hidden) shown++;
+            // While searching, open the sports whose events match so the event is in view.
+            if (term && !card.hidden) card.open = true;
         });
         if (empty) empty.hidden = shown > 0;
     };
+    const expand = controls.querySelector('[data-progress-expand]');
+    expand?.addEventListener('click', () => {
+        const open = expand.getAttribute('aria-pressed') !== 'true';
+        cards.forEach(card => { card.open = open; });
+        expand.setAttribute('aria-pressed', String(open));
+        expand.textContent = open ? 'Collapse all' : 'Expand all';
+    });
     buttons.forEach(button => button.addEventListener('click', () => {
         filter = button.dataset.progressFilter;
         buttons.forEach(other => {

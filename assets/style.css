@@ -997,55 +997,73 @@ footer{background:linear-gradient(180deg,#087d24,#055a1a);color:#fff;padding:18p
 .progress-toolbar button.filter{cursor:pointer;font-family:inherit}
 .filter-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:#e5f3e1;color:#2f6d3a;font-size:11px}
 .filter.selected .filter-count,.filter:hover .filter-count{background:rgba(255,255,255,.25);color:#fff}
-.progress-search{flex:0 1 300px;margin:0}
+.progress-search{flex:1;min-width:0;margin:0}
 .progress-search input{width:100%}
-.progress-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px;align-items:start}
-.progress-card{background:#fff;border:1px solid var(--line);border-left:5px solid #c8d6c5;border-radius:12px;padding:16px 16px 10px;box-shadow:0 8px 22px rgba(31,90,41,.08)}
-.progress-card.is-complete{border-left-color:#12a03a}
-.progress-card.is-progress{border-left-color:#e6a400}
-.progress-card.is-none{border-left-color:#d9534f}
-.progress-card header{display:flex;gap:12px;align-items:center}
-.progress-card header>div{flex:1;min-width:0}
-.progress-card h2{margin:0;font:800 22px/1.05 'Barlow Condensed',Impact,sans-serif;color:#173d20}
-.progress-card header p{margin:3px 0 0;font-size:12px;color:#5d7661}
-.progress-card header p b{color:#173d20}
-.progress-status{flex:none;padding:4px 10px;border-radius:99px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+.progress-tools{display:flex;gap:10px;align-items:flex-end;flex:0 1 420px}
+.progress-tools .btn{white-space:nowrap}
+/* one row per sport; expands into its events */
+.progress-list-head,.progress-sport summary{display:grid;grid-template-columns:minmax(170px,1.1fr) minmax(220px,2fr) 120px 24px;gap:18px;align-items:center}
+.progress-list-head{padding:0 18px 6px 23px;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#6b8070}
+.progress-sports{display:grid;gap:8px}
+.progress-sport{background:#fff;border:1px solid var(--line);border-left:5px solid #c8d6c5;border-radius:10px;box-shadow:0 4px 14px rgba(31,90,41,.06);overflow:hidden}
+.progress-sport.is-complete{border-left-color:#12a03a}
+.progress-sport.is-progress{border-left-color:#e6a400}
+.progress-sport.is-none{border-left-color:#d9534f}
+.progress-sport summary{padding:11px 18px;cursor:pointer;list-style:none}
+.progress-sport summary::-webkit-details-marker{display:none}
+.progress-sport summary:hover{background:#f7fbf5}
+.progress-sport[open] summary{background:#f3f9f1;border-bottom:1px solid var(--line)}
+.ps-name{display:flex;align-items:center;gap:10px;min-width:0}
+.ps-name strong{font:800 20px/1.1 'Barlow Condensed',Impact,sans-serif;color:#173d20;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ps-progress{display:flex;align-items:center;gap:12px;min-width:0}
+.ps-progress .progress-bar{flex:1;margin:0}
+.ps-count{flex:none;width:150px;font-size:12px;color:#5d7661}
+.ps-count b{color:#173d20}
+.ps-count em{font-style:normal;font-weight:700;color:#9a5d00}
+.progress-sport .progress-status{justify-self:start}
+.ps-toggle{width:9px;height:9px;border-right:2px solid #5d7661;border-bottom:2px solid #5d7661;transform:rotate(45deg) translateY(-3px);transition:transform .2s;justify-self:center}
+.progress-sport[open] .ps-toggle{transform:rotate(-135deg)}
+.progress-bar{height:8px;border-radius:99px;background:#e8f0e6;overflow:hidden}
+.progress-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#12a03a,#7fd63a)}
+.progress-sport.is-progress .progress-bar i{background:linear-gradient(90deg,#e6a400,#ffd257)}
+.progress-status{flex:none;padding:4px 10px;border-radius:99px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
 .progress-status.is-complete{background:#e2f6e5;color:#0d7a2b}
 .progress-status.is-progress{background:#fff3d6;color:#9a5d00}
 .progress-status.is-none{background:#fde6e5;color:#b3261e}
-.progress-bar{height:8px;margin:12px 0 6px;border-radius:99px;background:#e8f0e6;overflow:hidden}
-.progress-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#12a03a,#7fd63a)}
-.progress-card.is-progress .progress-bar i{background:linear-gradient(90deg,#e6a400,#ffd257)}
-.progress-list{border-top:1px solid #edf3eb;margin-top:6px}
-.progress-list summary{display:flex;align-items:center;gap:8px;padding:10px 2px;cursor:pointer;font-size:13px;font-weight:800;color:#9a5d00;list-style:none}
-.progress-list summary::-webkit-details-marker{display:none}
-.progress-list summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-3px);transition:transform .2s}
-.progress-list[open] summary::after{transform:rotate(-135deg)}
-.progress-list summary span{display:inline-grid;place-items:center;min-width:22px;height:20px;padding:0 6px;border-radius:99px;background:#fff3d6;font-size:11px}
-.progress-list.is-done summary{color:#0d7a2b}
-.progress-list.is-done summary span{background:#e2f6e5}
-.progress-list ul{list-style:none;margin:0 0 8px;padding:0}
-.progress-event{display:flex;align-items:center;gap:10px;padding:8px 4px;border-radius:8px}
-.progress-event+.progress-event{border-top:1px dashed #e6eee4}
-.progress-event:hover{background:#f6fbf4}
-.progress-dot{flex:none;width:10px;height:10px;border-radius:50%;background:#d9534f}
-.progress-event.is-draft .progress-dot{background:#e6a400}
-.progress-event.is-final .progress-dot{background:#12a03a}
-.progress-event-text{flex:1;min-width:0}
-.progress-event-text strong{display:block;font-size:13px;color:#1d3523}
-.progress-event-text small{display:block;font-size:11px;color:#6b8070}
-.progress-chip{flex:none;font-size:10px;font-weight:800;padding:3px 8px;border-radius:99px;text-transform:uppercase;letter-spacing:.03em}
+/* events table inside an open sport */
+.progress-events{width:100%;border-collapse:collapse;font-size:13px}
+.progress-events th{padding:9px 18px;text-align:left;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#6b8070;background:#fbfdfa}
+.progress-events td{padding:10px 18px;border-top:1px solid #edf3eb;vertical-align:middle}
+.progress-events tr.is-final td{background:#fcfefb}
+.progress-events tr:hover td{background:#f6fbf4}
+.pe-name strong{display:block;color:#1d3523}
+.pe-name small{display:block;font-size:11px;color:#6b8070}
+.pe-when{color:#4f6654;white-space:nowrap}
+.pe-state,.pe-action{width:1%;white-space:nowrap}
+.pe-action{text-align:right}
+.progress-events .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.progress-chip{font-size:10px;font-weight:800;padding:4px 9px;border-radius:99px;text-transform:uppercase;letter-spacing:.03em}
 .progress-chip.is-none{background:#fde6e5;color:#b3261e}
 .progress-chip.is-draft{background:#fff3d6;color:#9a5d00}
 .progress-chip.is-final{background:#e2f6e5;color:#0d7a2b}
-.progress-open{flex:none;font-size:12px;font-weight:800;color:var(--green);text-decoration:none;padding:5px 10px;border:1px solid #b7dcb3;border-radius:8px}
+.progress-open{display:inline-block;font-size:12px;font-weight:800;color:var(--green);text-decoration:none;padding:6px 12px;border:1px solid #b7dcb3;border-radius:8px;background:#fff}
 .progress-open:hover{background:var(--green);color:#fff;border-color:var(--green)}
-@media (max-width:700px){
+@media (max-width:760px){
   .progress-overview{grid-template-columns:1fr;justify-items:center;padding:16px}
   .progress-stats{grid-template-columns:1fr;width:100%}
   .progress-stats div{display:flex;align-items:baseline;gap:10px}
   .progress-stats span{margin:0}
-  .progress-search{flex:1 1 100%}
-  .progress-grid{grid-template-columns:1fr}
-  .progress-chip{display:none}
+  .progress-tools{flex:1 1 100%}
+  .progress-search{flex:1}
+  .progress-list-head{display:none}
+  .progress-sport summary{grid-template-columns:1fr auto 16px;gap:8px 10px;padding:11px 14px}
+  .ps-progress{grid-column:1 / -1;grid-row:2}
+  .ps-count{width:auto}
+  .progress-events thead{display:none}
+  .progress-events tr{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:10px 14px;border-top:1px solid #edf3eb}
+  .progress-events td{padding:0;border:0;background:none!important}
+  .pe-name{grid-column:1 / -1}
+  .pe-when{font-size:12px;white-space:normal}
+  .pe-state{grid-column:1;width:auto}
+  .pe-action{grid-column:2;grid-row:2 / 4;align-self:center;width:auto}
 }
