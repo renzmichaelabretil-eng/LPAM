@@ -60,6 +60,10 @@ function page_head(string $title, string $active = ''): void
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= htmlspecialchars($title) ?> | Leyte Provincial Athletic Meet</title>
     <link rel="icon" type="image/png" sizes="64x64" href="<?= app_url('assets/leyte-meet-favicon.png') ?>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+    <link rel="preload" as="image" href="<?= app_url('assets/leyte-meet-logo-web.webp') ?>" type="image/webp">
     <link rel="stylesheet" href="<?= app_url('assets/style.css') ?>?v=<?= @filemtime(__DIR__ . '/../assets/style.css') ?: 1 ?>">
 </head>
 <body<?= $active === 'home' ? ' class="home-page"' : '' ?>>
@@ -67,7 +71,7 @@ function page_head(string $title, string $active = ''): void
     <div class="bg-lights" aria-hidden="true"><span class="beam b1"></span><span class="beam b2"></span><span class="beam b3"></span><span class="orb o1"></span><span class="orb o2"></span></div>
     <header class="site-header<?= is_admin() ? ' site-header--admin' : '' ?>">
         <a class="brand" href="<?= app_url() ?>">
-            <img class="brand-logo" src="<?= app_url('assets/leyte-meet-logo-web.png') ?>" alt="DepEd Leyte Division Athletic Meet logo">
+            <img class="brand-logo" src="<?= app_url('assets/leyte-meet-logo-web.webp') ?>" alt="DepEd Leyte Division Athletic Meet logo">
         </a>
         <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open navigation menu"><span></span><span></span><span></span></button>
         <nav id="site-navigation" class="<?= is_admin() ? 'admin-nav' : '' ?>" aria-label="<?= is_admin() ? 'Admin' : 'Main' ?>">
@@ -143,9 +147,9 @@ function page_foot(): void
     </main>
     <div class="bottom-pattern" aria-hidden="true"></div>
     <footer>
-        <img class="footer-deped-logo" src="<?= app_url('assets/footer-deped-logo.png') ?>" alt="Department of Education, Bagong Pilipinas, and Schools Division of Leyte">
+        <img class="footer-deped-logo" loading="lazy" decoding="async" width="660" height="189" src="<?= app_url('assets/footer-deped-logo.webp') ?>" alt="Department of Education, Bagong Pilipinas, and Schools Division of Leyte">
         <p class="footer-copyright">© 2026 DepEd Leyte Division Athletic Meet Medal Tracker System</p>
-        <img class="footer-meet-logo" src="<?= app_url('assets/footer-meet-logo.png') ?>" alt="Leyte Provincial Athletic Meet 2026">
+        <img class="footer-meet-logo" loading="lazy" decoding="async" width="660" height="202" src="<?= app_url('assets/footer-meet-logo.webp') ?>" alt="Leyte Provincial Athletic Meet 2026">
     </footer>
     <script>window.csrfToken=<?= json_encode(csrf_token()) ?>;<?php if (is_admin()): ?>window.presenceUrl=<?= json_encode(app_url('admin/presence.php')) ?>;<?php endif; ?></script>
     <script src="<?= app_url('assets/app.js') ?>?v=<?= @filemtime(__DIR__ . '/../assets/app.js') ?: 1 ?>"></script>
