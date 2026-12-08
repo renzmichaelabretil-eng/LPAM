@@ -1145,3 +1145,12 @@ footer{background:linear-gradient(180deg,#087d24,#055a1a);color:#fff;padding:18p
 }
 @media(max-width:640px){.admin-nav-group,.admin-nav-dropdown,.admin-nav-menu.is-open .admin-nav-dropdown{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:360px){.site-header--admin .admin-nav-link{padding:11px 10px;font-size:12px}}
+
+/* ===== Header and footer content line up with the centered page column ===== */
+:root{--page-max:1540px;--page-gutter:clamp(24px,4vw,76px)}
+@media(min-width:761px){
+  .site-header:not(.site-header--admin),footer{padding-left:max(var(--page-gutter),calc((100% - var(--page-max)) / 2 + var(--page-gutter)));padding-right:max(var(--page-gutter),calc((100% - var(--page-max)) / 2 + var(--page-gutter)))}
+}
+@media(min-width:1160px){
+  .site-header--admin{padding-left:max(var(--page-gutter),calc((100% - var(--page-max)) / 2 + var(--page-gutter)));padding-right:max(var(--page-gutter),calc((100% - var(--page-max)) / 2 + var(--page-gutter)))}
+}
