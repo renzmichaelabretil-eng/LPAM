@@ -366,7 +366,7 @@ body{margin:0;font:11px/1.4 "Segoe UI",Arial,sans-serif;color:#13261a;background
         <div><b><?= $completion ?>%</b><span>Complete</span></div>
     </div>
 
-    <h2 class="r-title">Medal tally by area <small><?= htmlspecialchars($scopeLabel) ?></small></h2>
+    <h2 class="r-title">Medal tally by area</h2>
     <table class="r-table r-tally">
         <thead><tr><th style="width:9%">Rank</th><th>Area</th><th class="c r-gold" style="width:12%">Gold</th><th class="c r-silver" style="width:12%">Silver</th><th class="c r-bronze" style="width:12%">Bronze</th><th class="c" style="width:12%">Total</th></tr></thead>
         <tbody>
