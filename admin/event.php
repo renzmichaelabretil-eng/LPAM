@@ -99,15 +99,19 @@ if ($isPost) {
         $photos = [];
         foreach ($medals as $medal => $label) {
             $team = trim($values[$medal . '_team']);
-            // Some brackets (for example small wrestling weight classes) award no bronze.
-            $notAwarded = $medal === 'bronze' && $team === NO_BRONZE_AWARDED;
+            // Some brackets (for example small wrestling weight classes) award no bronze,
+            // and some events with a single entrant award gold only (no silver and no bronze).
+            $notAwarded = $medal !== 'gold' && $team === NO_BRONZE_AWARDED;
             if ($notAwarded) {
-                if (trim($values['bronze_tie_team']) !== '') {
-                    throw new DomainException('Clear the tied bronze winner, or select an Area for the bronze medal.');
+                if (trim($values[$medal . '_tie_team']) !== '') {
+                    throw new DomainException('Clear the tied ' . strtolower($label) . ' winner, or select an Area for the ' . strtolower($label) . ' medal.');
                 }
                 $team = '';
                 $athletes[$medal] = [];
-                $values['bronze_coach'] = '';
+                $values[$medal . '_coach'] = '';
+            }
+            if ($medal === 'bronze' && $data['silver_team'] === null && $action !== 'draft' && !$notAwarded) {
+                throw new DomainException('When no silver is awarded (gold only), choose "No bronze awarded" for the bronze medal too.');
             }
             if ($team === '' && $action !== 'draft' && !$notAwarded) {
                 throw new DomainException('Select an Area for the ' . strtolower($label) . ' medal.');
@@ -236,6 +240,7 @@ page_head($isPublished && !$correctionMode ? 'View Result' : 'Enter Winners');
                 <label for="<?= $medal ?>-team">Area</label>
                 <select required id="<?= $medal ?>-team" name="<?= $medal ?>_team">
                     <option value="">Select an Area</option>
+                    <?php if ($medal === 'silver'): ?><option value="<?= NO_BRONZE_AWARDED ?>" <?= $team === NO_BRONZE_AWARDED ? 'selected' : '' ?>>No silver awarded (gold only)</option><?php endif; ?>
                     <?php if ($medal === 'bronze'): ?><option value="<?= NO_BRONZE_AWARDED ?>" <?= $team === NO_BRONZE_AWARDED ? 'selected' : '' ?>>No bronze awarded</option><?php endif; ?>
                     <?php if ($team !== '' && $team !== NO_BRONZE_AWARDED && !in_array($team, $areaNames, true)): ?>
                         <option selected value="<?= htmlspecialchars($team) ?>"><?= htmlspecialchars($team) ?> (unavailable)</option>
