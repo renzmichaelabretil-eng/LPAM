@@ -544,3 +544,36 @@ document.querySelectorAll('.results-sports').forEach(strip => {
     const active = strip.querySelector('.is-active');
     if (active && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = active.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2;
 });
+
+// Homepage medal map: show the selected Area's rank and medals.
+document.querySelectorAll('[data-medal-map]').forEach(map => {
+    const areas = JSON.parse(map.querySelector('[data-medal-map-data]')?.textContent || '{}');
+    const card = map.querySelector('[data-medal-map-card]');
+    const field = name => card.querySelector(`[data-field="${name}"]`);
+    const select = key => {
+        const area = areas[key];
+        if (!area) return;
+        map.setAttribute('data-has-selection', '');
+        map.querySelectorAll('[data-area-key]').forEach(el => {
+            const on = el.dataset.areaKey === key;
+            el.setAttribute('aria-pressed', String(on));
+            el.classList.toggle('is-selected', on && el.matches('.medal-map-area'));
+        });
+        card.className = `medal-map-card ${area.brand}`;
+        field('rank').textContent = area.rankLabel;
+        field('name').textContent = area.name;
+        ['gold', 'silver', 'bronze', 'total'].forEach(medal => { field(medal).textContent = area[medal]; });
+        field('towns').textContent = area.towns.join(', ');
+        const logo = field('logo');
+        logo.hidden = !area.logo;
+        if (area.logo) logo.src = area.logo;
+    };
+    map.querySelectorAll('[data-area-key]').forEach(el => {
+        el.addEventListener('click', () => select(el.dataset.areaKey));
+        if (el.matches('.medal-map-area')) el.addEventListener('keydown', event => {
+            if (event.key !== 'Enter' && event.key !== ' ') return;
+            event.preventDefault();
+            select(el.dataset.areaKey);
+        });
+    });
+});

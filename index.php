@@ -2,6 +2,7 @@
 require_once __DIR__ . '/includes/medals.php';
 require_once __DIR__ . '/includes/layout.php';
 require_once __DIR__ . '/includes/medal_tally_block.php';
+require_once __DIR__ . '/includes/medal_map_block.php';
 
 $areas = delegations();
 page_head('Home', 'home');
@@ -23,6 +24,7 @@ page_head('Home', 'home');
 <div class="medal-tracker home-tally">
 <?php render_medal_tally(app_url('index.php'), 'Medal Standings', 'h2'); ?>
 </div>
+<?php render_medal_map(); ?>
 <section class="home-participation" aria-label="Meet participation">
     <ul class="meet-stats" role="list">
         <li><strong><?= count($areas) ?></strong> <span>Areas</span></li>

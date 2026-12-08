@@ -1308,3 +1308,52 @@ footer{background:linear-gradient(180deg,#087d24,#055a1a);color:#fff;padding:18p
 /* Medal standings on the homepage */
 .home-tally{margin:clamp(24px,4vw,44px) auto clamp(34px,5vw,60px)}
 .home-tally .tracker-podium{margin-bottom:clamp(22px,3.5vw,36px)}
+
+/* Medal map on the homepage */
+.medal-map{max-width:1160px;margin:0 auto clamp(34px,5vw,60px);scroll-margin-top:96px}
+.medal-map .section-heading{margin-bottom:14px}
+.medal-map-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(300px,1fr);gap:clamp(16px,2.5vw,28px);align-items:start}
+.medal-map-canvas{padding:clamp(10px,2vw,22px);border:1px solid var(--line);border-radius:16px;background:linear-gradient(160deg,#eef7fb,#e3f1f5);box-shadow:0 10px 26px #1f5a2912}
+.medal-map-canvas svg{display:block;width:100%;height:auto;max-height:760px;overflow:visible}
+.medal-map-city path{fill:#dfe6e1;stroke:#fff;stroke-width:4}
+.medal-map-city-label{font:italic 600 38px Inter,Arial,sans-serif;fill:#8a9890;text-anchor:middle;dominant-baseline:middle;pointer-events:none}
+.medal-map-area{cursor:pointer;outline:none}
+.medal-map-area path{fill:var(--band,#087d24);fill-opacity:.78;stroke:#fff;stroke-width:5;stroke-linejoin:round;transition:fill-opacity .2s var(--ease),filter .2s var(--ease)}
+.medal-map-area:hover path,.medal-map-area:focus-visible path{fill-opacity:.95}
+.medal-map-area:focus-visible path{stroke:#12301b;stroke-width:9}
+.medal-map-area.is-selected path{fill-opacity:1;stroke:#12301b;stroke-width:9;filter:drop-shadow(0 8px 14px #0004)}
+.medal-map[data-has-selection] .medal-map-area:not(.is-selected):not(:hover) path{fill-opacity:.45}
+.medal-map-badge{pointer-events:none}
+.medal-map-badge circle{fill:#fff;stroke:#12301b;stroke-width:7}
+.medal-map-badge.gold circle{fill:#ffd95a;stroke:#b67a00}
+.medal-map-badge.silver circle{fill:#eef3f5;stroke:#7d8b92}
+.medal-map-badge.bronze circle{fill:#f0b07a;stroke:#9a5420}
+.medal-map-badge text{font:800 72px 'Barlow Condensed',Impact,sans-serif;fill:#12301b;text-anchor:middle;dominant-baseline:middle}
+.medal-map-badge .medal-map-badge-name{font:800 46px Inter,Arial,sans-serif;fill:#fff;paint-order:stroke;stroke:#12301bcc;stroke-width:12px;stroke-linejoin:round;letter-spacing:.04em}
+.medal-map-detail{display:grid;gap:14px;position:sticky;top:96px}
+.medal-map-card{padding:20px;border:1px solid var(--line);border-top:6px solid var(--band,#087d24);border-radius:16px;background:#fff;box-shadow:0 10px 26px #1f5a2912}
+.medal-map-card-head{display:flex;align-items:center;gap:14px}
+.medal-map-card-head img{width:72px;height:72px;object-fit:contain;flex:none}
+.medal-map-card-head h3{margin:4px 0 0;font:800 clamp(30px,3.4vw,40px)/.95 'Barlow Condensed',Impact,sans-serif;text-transform:uppercase;color:var(--ink)}
+.medal-map-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:18px 0 0;padding:0;list-style:none}
+.medal-map-counts li{display:grid;justify-items:center;gap:2px;padding:10px 4px;border-radius:12px;background:#f5faf3}
+.medal-map-counts li.gold{background:#fff6dc}.medal-map-counts li.silver{background:#f1f5f7}.medal-map-counts li.bronze{background:#fbeee3}
+.medal-map-counts li.total{background:var(--green);color:#fff;align-content:center}
+.medal-map-counts b{font:800 30px/1 'Barlow Condensed',Impact,sans-serif}
+.medal-map-counts span{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+.medal-map-towns{display:grid;gap:4px;margin:16px 0 0;font-size:14px;line-height:1.45;color:var(--muted)}
+.medal-map-towns span:first-child{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--ink)}
+.medal-map-list{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.medal-map-list button{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:10px;width:100%;padding:8px 12px 8px 8px;border:1px solid var(--line);border-inline-start:5px solid var(--band,#087d24);border-radius:10px;background:#ffffffeb;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background .15s,transform .15s var(--ease)}
+.medal-map-list button:hover{background:#fff;transform:translateX(2px)}
+.medal-map-list button[aria-pressed="true"]{background:#fff;border-color:var(--band,#087d24);box-shadow:0 4px 14px #1f5a2918}
+.medal-map-list-rank{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#eef5ec;font:800 18px 'Barlow Condensed',Impact,sans-serif}
+.medal-map-list-name{font-weight:800}
+.medal-map-list-medals{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted);font-weight:700}
+@media(max-width:860px){
+  .medal-map-layout{grid-template-columns:1fr}
+  .medal-map-canvas svg{max-height:560px}
+  .medal-map-detail{position:static}
+  .medal-map{scroll-margin-top:76px}
+}
+@media(prefers-reduced-motion:reduce){.medal-map-area path,.medal-map-list button{transition:none}}
