@@ -585,10 +585,10 @@ document.querySelectorAll('[data-tally-share]').forEach(share => {
     if (!table || !window.HTMLCanvasElement) return;
     share.hidden = false;
     const status = share.querySelector('.tally-share-status');
-    const say = text => {
+    const say = (text, keep = false) => {
         status.textContent = text;
         clearTimeout(say.timer);
-        if (text) say.timer = setTimeout(() => { status.textContent = ''; }, 3500);
+        if (text && !keep) say.timer = setTimeout(() => { status.textContent = ''; }, 3500);
     };
     const loadImage = src => new Promise(resolve => {
         if (!src) return resolve(null);
@@ -938,7 +938,7 @@ document.querySelectorAll('[data-tally-share]').forEach(share => {
     share.querySelector('[data-tally-download]').addEventListener('click', async event => {
         const button = event.currentTarget;
         busy(button, true);
-        say('Preparing image…');
+        say('Preparing image…', true);
         try {
             const blob = await render();
             if (!blob) throw new Error('no image');
@@ -954,7 +954,7 @@ document.querySelectorAll('[data-tally-share]').forEach(share => {
     share.querySelector('[data-tally-copy]').addEventListener('click', async event => {
         const button = event.currentTarget;
         busy(button, true);
-        say('Preparing image…');
+        say('Preparing image…', true);
         try {
             if (!navigator.clipboard || !window.ClipboardItem) {
                 const blob = await render();
