@@ -65,26 +65,59 @@ function page_head(string $title, string $active = ''): void
 <body<?= $active === 'home' ? ' class="home-page"' : '' ?>>
     <?= medal_defs() ?>
     <div class="bg-lights" aria-hidden="true"><span class="beam b1"></span><span class="beam b2"></span><span class="beam b3"></span><span class="orb o1"></span><span class="orb o2"></span></div>
-    <header class="site-header">
+    <header class="site-header<?= is_admin() ? ' site-header--admin' : '' ?>">
         <a class="brand" href="<?= app_url() ?>">
             <img class="brand-logo" src="<?= app_url('assets/leyte-meet-logo-web.png') ?>" alt="DepEd Leyte Division Athletic Meet logo">
         </a>
         <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open navigation menu"><span></span><span></span><span></span></button>
-        <nav id="site-navigation" class="<?= is_admin() ? 'admin-header-nav' : '' ?>">
+        <nav id="site-navigation" class="<?= is_admin() ? 'admin-nav' : '' ?>" aria-label="<?= is_admin() ? 'Admin' : 'Main' ?>">
             <?php if (is_admin()): ?>
-                <a href="<?= app_url() ?>">Public portal ↗</a>
-                <?php if (can_access_results_desk()): ?><a class="<?= $isAdminRoute && (in_array($adminPage, ['index.php', 'event.php'], true) || str_ends_with($scriptPath, '/admin/')) ? 'active' : '' ?>" href="<?= app_url('admin/') ?>">Results desk</a><?php endif; ?>
-                <?php if (can_access_results_desk() || can_view_consolidation()): ?><a class="<?= $isAdminRoute && $adminPage === 'progress.php' ? 'active' : '' ?>" href="<?= app_url('admin/progress.php') ?>">Results progress</a><?php endif; ?>
-                <?php if (can_view_consolidation()): ?><a class="<?= $isAdminRoute && $adminPage === 'consolidation.php' ? 'active' : '' ?>" href="<?= app_url('admin/consolidation.php') ?>">Medal consolidation</a><?php endif; ?>
-                <?php if (is_sports_admin()): ?><a class="<?= $isAdminRoute && $adminPage === 'sports.php' ? 'active' : '' ?>" href="<?= app_url('admin/sports.php') ?>">Sports &amp; Events</a><a class="<?= $isAdminRoute && $adminPage === 'entry_review.php' ? 'active' : '' ?>" href="<?= app_url('admin/entry_review.php') ?>">Entry approvals</a><?php endif; ?>
-                <?php if (is_area_coordinator()): ?><a class="<?= $isAdminRoute && $adminPage === 'entries.php' ? 'active' : '' ?>" href="<?= app_url('admin/entries.php') ?>">My entries</a><?php endif; ?>
-                <?php if (is_super_admin()): ?>
-                    <a class="<?= $isAdminRoute && $adminPage === 'areas.php' ? 'active' : '' ?>" href="<?= app_url('admin/areas.php') ?>">Areas</a>
-                    <a class="<?= $isAdminRoute && $adminPage === 'users.php' ? 'active' : '' ?>" href="<?= app_url('admin/users.php') ?>">Administrators</a>
-                    <a class="<?= $isAdminRoute && $adminPage === 'audit.php' ? 'active' : '' ?>" href="<?= app_url('admin/audit.php') ?>">Audit log</a>
-                    <a class="<?= $isAdminRoute && $adminPage === 'update.php' ? 'active' : '' ?>" href="<?= app_url('admin/update.php') ?>">Announcements</a>
-                <?php endif; ?>
-                <a class="login" href="<?= app_url('logout.php') ?>">Sign out</a>
+                <?php
+                $me = current_admin();
+                $isDesk = $isAdminRoute && (in_array($adminPage, ['index.php', 'event.php'], true) || str_ends_with($scriptPath, '/admin/'));
+                $navLink = function (string $href, string $label, bool $on) {
+                    return '<a class="admin-nav-link' . ($on ? ' active' : '') . '"' . ($on ? ' aria-current="page"' : '') . ' href="' . app_url($href) . '">' . $label . '</a>';
+                };
+                $primary = [];
+                if (can_access_results_desk()) $primary[] = $navLink('admin/', 'Results desk', $isDesk);
+                if (can_access_results_desk() || can_view_consolidation()) $primary[] = $navLink('admin/progress.php', 'Progress', $isAdminRoute && $adminPage === 'progress.php');
+                if (can_view_consolidation()) $primary[] = $navLink('admin/consolidation.php', 'Consolidation', $isAdminRoute && $adminPage === 'consolidation.php');
+                $events = [];
+                if (is_sports_admin()) {
+                    $events[] = $navLink('admin/sports.php', 'Sports &amp; events', $isAdminRoute && $adminPage === 'sports.php');
+                    $events[] = $navLink('admin/entry_review.php', 'Entry approvals', $isAdminRoute && $adminPage === 'entry_review.php');
+                }
+                if (is_area_coordinator()) $events[] = $navLink('admin/entries.php', 'My entries', $isAdminRoute && $adminPage === 'entries.php');
+                $manage = [];
+                if (is_super_admin()) {
+                    $manage[] = $navLink('admin/areas.php', 'Areas', $isAdminRoute && $adminPage === 'areas.php');
+                    $manage[] = $navLink('admin/users.php', 'Administrators', $isAdminRoute && $adminPage === 'users.php');
+                    $manage[] = $navLink('admin/audit.php', 'Audit log', $isAdminRoute && $adminPage === 'audit.php');
+                    $manage[] = $navLink('admin/update.php', 'Announcements', $isAdminRoute && $adminPage === 'update.php');
+                }
+                $manageActive = $isAdminRoute && in_array($adminPage, ['areas.php', 'users.php', 'audit.php', 'update.php'], true);
+                $meName = trim($me['name'] ?? '') ?: ($me['email'] ?? 'Administrator');
+                $initials = strtoupper(implode('', array_map(fn($w) => mb_substr($w, 0, 1), array_slice(preg_split('/\s+/', preg_replace('/@.*/', '', $meName)), 0, 2))));
+                ?>
+                <div class="admin-nav-main">
+                    <?php if ($primary): ?><div class="admin-nav-group"><span class="admin-nav-label">Results</span><?= implode('', $primary) ?></div><?php endif; ?>
+                    <?php if ($events): ?><div class="admin-nav-group"><span class="admin-nav-label">Sports &amp; entries</span><?= implode('', $events) ?></div><?php endif; ?>
+                    <?php if ($manage): ?>
+                        <div class="admin-nav-group admin-nav-menu" data-admin-menu>
+                            <button class="admin-nav-link admin-nav-more<?= $manageActive ? ' active' : '' ?>" type="button" aria-expanded="false" aria-haspopup="true"><span>Manage</span><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                            <span class="admin-nav-label">Manage</span>
+                            <div class="admin-nav-dropdown"><?= implode('', $manage) ?></div>
+                        </div>
+                    <?php endif; ?>
+                </div>
+                <div class="admin-nav-account">
+                    <a class="admin-nav-portal" href="<?= app_url() ?>" title="Open the public portal"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2h5v5M14 2 7.5 8.5M12 9.5V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Public portal</span></a>
+                    <span class="admin-nav-user" title="<?= htmlspecialchars($meName) ?>">
+                        <span class="admin-nav-avatar" aria-hidden="true"><?= htmlspecialchars($initials ?: 'A') ?></span>
+                        <span class="admin-nav-who"><b><?= htmlspecialchars($meName) ?></b><small><?= htmlspecialchars(role_label($me['role'] ?? '')) ?></small></span>
+                    </span>
+                    <a class="login admin-nav-signout" href="<?= app_url('logout.php') ?>">Sign out</a>
+                </div>
             <?php else: ?>
                 <?php $now = time(); $meetIsLive = $now >= strtotime(MEET_START_AT) && $now < strtotime(MEET_END_AT); ?>
                 <a <?= $active === 'home' ? 'class="active" aria-current="page"' : '' ?> href="<?= app_url() ?>">Home</a>

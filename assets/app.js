@@ -456,3 +456,11 @@ document.querySelectorAll('[data-progress-controls]').forEach(controls => {
     }));
     search?.addEventListener('input', render);
 });
+
+document.querySelectorAll('[data-admin-menu]').forEach(menu => {
+    const button = menu.querySelector('.admin-nav-more');
+    const setOpen = open => { menu.classList.toggle('is-open', open); button.setAttribute('aria-expanded', String(open)); };
+    button.addEventListener('click', event => { event.stopPropagation(); setOpen(!menu.classList.contains('is-open')); });
+    document.addEventListener('click', event => { if (!menu.contains(event.target)) setOpen(false); });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && menu.classList.contains('is-open')) { setOpen(false); button.focus(); } });
+});
