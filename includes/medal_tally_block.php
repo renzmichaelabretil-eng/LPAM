@@ -48,7 +48,20 @@ function render_medal_tally(string $pageUrl, string $title = 'Medal Tracker', st
 </nav>
 <div class="section-heading">
 <div><h2 class="section-title"><?= $levelKey ? $levelLabel . ' Medal Table' : 'Official Medal Table' ?></h2><p class="tally-note"><?= $levelKey ? $levelLabel . ' events only · ' : '' ?>Ranked by Gold, then Silver, then Bronze · Final / verified events only<?= $tallyUpdatedAt ? ' · Updated ' . htmlspecialchars(date('M j, g:i A', strtotime($tallyUpdatedAt))) : '' ?></p></div>
+<div class="tally-actions">
+<?php if ($leaders): ?>
+<span class="tally-share" data-tally-share
+    data-title="<?= htmlspecialchars($levelKey ? $levelLabel . ' Medal Table' : 'Official Medal Table') ?>"
+    data-updated="<?= $tallyUpdatedAt ? htmlspecialchars(date('F j, Y · g:i A', strtotime($tallyUpdatedAt))) : '' ?>"
+    data-level="<?= htmlspecialchars($levelKey) ?>"
+    data-logo="<?= htmlspecialchars(app_url('assets/leyte-meet-logo-web.png')) ?>" hidden>
+<button type="button" class="tally-share-btn" data-tally-copy><?= icon('copy', 15) ?><span>Copy image</span></button>
+<button type="button" class="tally-share-btn" data-tally-download><?= icon('download', 15) ?><span>Download</span></button>
+<span class="tally-share-status" role="status" aria-live="polite"></span>
+</span>
+<?php endif; ?>
 <a href="<?= app_url('results.php') ?>">View all results <span class="arr"><?= icon("arrow",14) ?></span></a>
+</div>
 </div>
 <div class="table-card leaderboard">
 <table class="score-table">

@@ -577,3 +577,267 @@ document.querySelectorAll('[data-medal-map]').forEach(map => {
         });
     });
 });
+
+// Medal table: copy the tally as a PNG image, or download it.
+document.querySelectorAll('[data-tally-share]').forEach(share => {
+    const section = share.closest('#medal-table');
+    const table = section && section.querySelector('.score-table');
+    if (!table || !window.HTMLCanvasElement) return;
+    share.hidden = false;
+    const status = share.querySelector('.tally-share-status');
+    const say = text => {
+        status.textContent = text;
+        clearTimeout(say.timer);
+        if (text) say.timer = setTimeout(() => { status.textContent = ''; }, 3500);
+    };
+    const loadImage = src => new Promise(resolve => {
+        if (!src) return resolve(null);
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = src;
+    });
+    const roundRect = (ctx, x, y, w, h, r) => {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+    };
+    const fit = (ctx, text, max) => {
+        if (ctx.measureText(text).width <= max) return text;
+        while (text.length > 1 && ctx.measureText(text + '…').width > max) text = text.slice(0, -1);
+        return text + '…';
+    };
+
+    const render = async () => {
+        const rows = [...table.querySelectorAll('tbody tr.row')].map(tr => ({
+            rank: tr.querySelector('.rank').textContent.trim(),
+            team: tr.querySelector('.team strong').textContent.trim(),
+            band: getComputedStyle(tr).getPropertyValue('--band').trim() || '#0a6b25',
+            logo: tr.querySelector('.team-logo') ? tr.querySelector('.team-logo').src : '',
+            gold: tr.querySelector('.c-gold').dataset.count,
+            silver: tr.querySelector('.c-silver').dataset.count,
+            bronze: tr.querySelector('.c-bronze').dataset.count,
+            total: tr.querySelector('.total strong').dataset.count,
+        }));
+        const medalSrc = medal => (table.querySelector('thead .medal-ic-' + medal) || {}).src;
+        await Promise.all([
+            document.fonts && document.fonts.load('800 60px "Barlow Condensed"'),
+            document.fonts && document.fonts.load('700 20px Inter'),
+            document.fonts && document.fonts.load('600 20px Inter'),
+        ].filter(Boolean)).catch(() => {});
+        const [logo, gold, silver, bronze, ...areaLogos] = await Promise.all([
+            loadImage(share.dataset.logo), loadImage(medalSrc('gold')), loadImage(medalSrc('silver')), loadImage(medalSrc('bronze')),
+            ...rows.map(row => loadImage(row.logo)),
+        ]);
+
+        const W = 1080, pad = 48, headH = 236, colH = 56, rowH = 84, gap = 12, footH = 92;
+        const H = headH + 28 + colH + rows.length * (rowH + gap) + footH;
+        const scale = 2;
+        const canvas = document.createElement('canvas');
+        canvas.width = W * scale;
+        canvas.height = H * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(scale, scale);
+        const condensed = (weight, size) => `${weight} ${size}px "Barlow Condensed", Impact, sans-serif`;
+        const inter = (weight, size) => `${weight} ${size}px Inter, Arial, sans-serif`;
+
+        // Page and header band.
+        ctx.fillStyle = '#f4f8f2';
+        ctx.fillRect(0, 0, W, H);
+        const head = ctx.createLinearGradient(0, 0, W, headH);
+        head.addColorStop(0, '#064d1a');
+        head.addColorStop(1, '#0d8a30');
+        ctx.fillStyle = head;
+        ctx.fillRect(0, 0, W, headH);
+        ctx.fillStyle = '#f2c230';
+        ctx.fillRect(0, headH - 8, W, 8);
+
+        let textX = pad;
+        if (logo) {
+            const lh = 132, lw = Math.min(260, logo.naturalWidth * lh / logo.naturalHeight);
+            ctx.fillStyle = '#ffffff';
+            roundRect(ctx, pad, (headH - 8 - lh - 28) / 2, lw + 28, lh + 28, 18);
+            ctx.fill();
+            ctx.drawImage(logo, pad + 14, (headH - 8 - lh) / 2, lw, lh);
+            textX = pad + lw + 28 + 30;
+        }
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = '#ffd95a';
+        ctx.font = inter(700, 17);
+        ctx.fillText('2026 LEYTE PROVINCIAL ATHLETIC MEET', textX, 74);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = condensed(800, 64);
+        ctx.fillText(fit(ctx, share.dataset.title.toUpperCase(), W - pad - textX), textX, 138);
+        ctx.fillStyle = '#d7f0d9';
+        ctx.font = inter(600, 17);
+        ctx.fillText(share.dataset.updated ? 'Updated ' + share.dataset.updated : 'Jaro, Leyte · December 5–9, 2026', textX, 178);
+
+        // Column headings.
+        const cols = { rank: pad + 34, team: pad + 92, gold: 640, silver: 746, bronze: 852, total: W - pad - 54 };
+        let y = headH + 28;
+        ctx.fillStyle = '#4b6150';
+        ctx.font = inter(700, 15);
+        ctx.textAlign = 'center';
+        ctx.fillText('RANK', cols.rank, y + 34);
+        ctx.textAlign = 'left';
+        ctx.fillText('AREA', cols.team, y + 34);
+        ctx.textAlign = 'center';
+        [[gold, 'gold'], [silver, 'silver'], [bronze, 'bronze']].forEach(([img, key]) => {
+            if (img) ctx.drawImage(img, cols[key] - 18, y + 4, 36, 36);
+            else ctx.fillText(key.toUpperCase(), cols[key], y + 34);
+        });
+        ctx.fillText('TOTAL', cols.total, y + 34);
+        y += colH;
+
+        // One banded row per Area.
+        const tierFill = { 1: ['#ffe98a', '#e0a800'], 2: ['#f3f6f8', '#9aa8af'], 3: ['#f6cfa6', '#b8692f'] };
+        rows.forEach((row, i) => {
+            const x = pad, w = W - pad * 2;
+            ctx.save();
+            ctx.shadowColor = 'rgba(15, 59, 30, .16)';
+            ctx.shadowBlur = 14;
+            ctx.shadowOffsetY = 4;
+            ctx.fillStyle = row.band;
+            roundRect(ctx, x, y, w, rowH, 16);
+            ctx.fill();
+            ctx.restore();
+
+            // White panel behind the medal counts.
+            ctx.fillStyle = 'rgba(255, 255, 255, .95)';
+            roundRect(ctx, cols.gold - 62, y + 10, cols.total + 52 - (cols.gold - 62), rowH - 20, 12);
+            ctx.fill();
+
+            // Rank badge.
+            const r = 24, cx = cols.rank, cy = y + rowH / 2;
+            const tier = tierFill[row.rank];
+            if (tier) {
+                const g = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+                g.addColorStop(0, tier[0]);
+                g.addColorStop(1, tier[1]);
+                ctx.fillStyle = g;
+            } else {
+                ctx.fillStyle = 'rgba(255, 255, 255, .22)';
+            }
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = tier ? '#3a2a00' : '#ffffff';
+            ctx.font = condensed(800, 30);
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(row.rank, cx, cy + 1);
+
+            // Area logo and name.
+            let nameX = cols.team;
+            const areaLogo = areaLogos[i];
+            if (areaLogo) {
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(nameX + 28, cy, 29, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(nameX + 28, cy, 26, 0, Math.PI * 2);
+                ctx.clip();
+                ctx.drawImage(areaLogo, nameX + 2, cy - 26, 52, 52);
+                ctx.restore();
+                nameX += 74;
+            }
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'left';
+            ctx.font = condensed(800, 38);
+            ctx.fillText(fit(ctx, row.team.toUpperCase(), cols.gold - 80 - nameX), nameX, cy + 2);
+
+            // Counts.
+            ctx.textAlign = 'center';
+            ctx.font = condensed(800, 38);
+            [['gold', '#9a6b00'], ['silver', '#5d6a70'], ['bronze', '#8a4a1c']].forEach(([key, color]) => {
+                ctx.fillStyle = color;
+                ctx.fillText(row[key], cols[key], cy + 2);
+            });
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            roundRect(ctx, cols.total - 40, y + 18, 80, rowH - 36, 10);
+            ctx.fillStyle = row.band;
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(row.total, cols.total, cy + 2);
+            ctx.textBaseline = 'alphabetic';
+            y += rowH + gap;
+        });
+
+        // Footer.
+        ctx.fillStyle = '#4b6150';
+        ctx.font = inter(600, 15);
+        ctx.textAlign = 'left';
+        ctx.fillText('Ranked by Gold, then Silver, then Bronze · Final / verified events only', pad, H - 46);
+        ctx.fillStyle = '#0a6b25';
+        ctx.font = inter(700, 15);
+        ctx.textAlign = 'right';
+        ctx.fillText(location.host, W - pad, H - 46);
+        return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    };
+
+    const fileName = () => {
+        const d = new Date();
+        const stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+        return `lpam-medal-table${share.dataset.level ? '-' + share.dataset.level : ''}-${stamp}.png`;
+    };
+    const download = blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName();
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    const busy = (button, on) => { button.disabled = on; share.classList.toggle('is-busy', on); };
+
+    share.querySelector('[data-tally-download]').addEventListener('click', async event => {
+        const button = event.currentTarget;
+        busy(button, true);
+        say('Preparing image…');
+        try {
+            const blob = await render();
+            if (!blob) throw new Error('no image');
+            download(blob);
+            say('Image downloaded');
+        } catch (e) {
+            say('Could not create the image');
+        } finally {
+            busy(button, false);
+        }
+    });
+
+    share.querySelector('[data-tally-copy]').addEventListener('click', async event => {
+        const button = event.currentTarget;
+        busy(button, true);
+        say('Preparing image…');
+        try {
+            if (!navigator.clipboard || !window.ClipboardItem) {
+                const blob = await render();
+                download(blob);
+                say('Copying isn’t supported here, so the image was downloaded');
+                return;
+            }
+            // Pass the promise straight to ClipboardItem so Safari keeps the click's permission.
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': render() })]);
+            say('Image copied. Paste it into a chat or post');
+        } catch (e) {
+            try {
+                download(await render());
+                say('Couldn’t copy, so the image was downloaded');
+            } catch (e2) {
+                say('Could not create the image');
+            }
+        } finally {
+            busy(button, false);
+        }
+    });
+});

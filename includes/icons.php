@@ -34,6 +34,8 @@ const ICON_PATHS = [
     'arrow'        => '<path d="M5 12h14M13 6l6 6-6 6"/>',
     'expand'       => '<path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/>',
     'calendar'     => '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+    'download'     => '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+    'copy'         => '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/>',
 ];
 
 /** Normalises a sport name so it can be matched, e.g. "Sepak Takraw" -> "sepaktakraw". */

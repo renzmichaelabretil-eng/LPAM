@@ -1372,3 +1372,15 @@ footer{background:linear-gradient(180deg,#087d24,#055a1a);color:#fff;padding:18p
   .medal-map{scroll-margin-top:76px}
 }
 @media(prefers-reduced-motion:reduce){.medal-map-area path,.medal-map-list button{transition:none}}
+
+/* Medal table: copy-image and download buttons */
+.tally-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 12px}
+.tally-share{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}
+.tally-share[hidden]{display:none}
+.tally-share-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid #b9dcb5;border-radius:7px;background:#fff;color:var(--green);font:700 13px/1.2 Inter,Arial,sans-serif;cursor:pointer;transition:background .15s,border-color .15s}
+.tally-share-btn:hover{border-color:var(--green);background:#e7f5e3}
+.tally-share-btn:disabled{opacity:.6;cursor:progress}
+.tally-share-btn svg{flex:none}
+.tally-share-status{flex-basis:100%;font-size:12px;font-weight:600;color:#4b6150;text-align:right;min-height:0}
+.tally-share-status:empty{display:none}
+@media(max-width:600px){.tally-actions{justify-content:flex-start}.tally-share-status{text-align:left}}
