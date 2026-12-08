@@ -612,7 +612,7 @@ document.querySelectorAll('[data-tally-share]').forEach(share => {
         return text + '…';
     };
 
-    const render = async () => {
+    const renderDrawn = async () => {
         const rows = [...table.querySelectorAll('tbody tr.row')].map(tr => ({
             rank: tr.querySelector('.rank').textContent.trim(),
             team: tr.querySelector('.team strong').textContent.trim(),
@@ -781,6 +781,142 @@ document.querySelectorAll('[data-tally-share]').forEach(share => {
         ctx.fillText(location.host, W - pad, H - 46);
         return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
     };
+
+    // Exact copy of the on-page tally (podium + medal table), drawn from the page's own HTML and CSS.
+    const toDataUrl = async url => {
+        const blob = await fetch(url, { mode: 'cors' }).then(r => {
+            if (!r.ok) throw new Error('fetch ' + url);
+            return r.blob();
+        });
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+        });
+    };
+    let fontCss = null;
+    const loadFontCss = async () => {
+        if (fontCss !== null) return fontCss;
+        fontCss = '';
+        const link = document.querySelector('link[href*="fonts.googleapis.com/css"]');
+        if (!link) return fontCss;
+        try {
+            const css = await fetch(link.href).then(r => r.text());
+            // Basic Latin covers every name and number on the tally (including ñ and ·).
+            const faces = (css.match(/@font-face\s*{[^}]*}/g) || []).filter(face => /U\+0000-00FF/i.test(face));
+            const inlined = await Promise.all(faces.map(async face => {
+                const m = face.match(/url\(([^)]+)\)/);
+                return m ? face.replace(m[1], await toDataUrl(m[1].replace(/['"]/g, ''))) : face;
+            }));
+            fontCss = inlined.join('\n');
+        } catch (e) {
+            fontCss = '';
+        }
+        return fontCss;
+    };
+    const pageCss = async used => {
+        let css = '';
+        for (const sheet of document.styleSheets) {
+            let rules;
+            try { rules = sheet.cssRules; } catch (e) { continue; }
+            const base = sheet.href || location.href;
+            let text = [...rules].map(rule => rule.cssText).join('\n');
+            const urls = [...new Set((text.match(/url\((['"]?)([^'")]+)\1\)/g) || []))];
+            for (const token of urls) {
+                const raw = token.replace(/^url\((['"]?)/, '').replace(/['"]?\)$/, '');
+                if (raw.startsWith('#') || raw.startsWith('data:')) continue;
+                const abs = new URL(raw, base).href;
+                const replacement = used.has(abs) ? 'url("' + await toDataUrl(abs).catch(() => '') + '")' : 'none';
+                text = text.split(token).join(replacement);
+            }
+            css += text + '\n';
+        }
+        return css;
+    };
+    const renderPage = async () => {
+        const scope = share.closest('.medal-tracker') || section.parentElement;
+        const podium = scope.querySelector('.tracker-podium');
+        const W = 1200;
+        const container = scope.cloneNode(false);
+        if (podium) container.appendChild(podium.cloneNode(true));
+        container.appendChild(section.cloneNode(true));
+        container.querySelectorAll('.tally-levels, .tally-actions').forEach(el => el.remove());
+        container.querySelectorAll('[data-count]').forEach(el => { el.textContent = el.dataset.count; });
+
+        // Background pictures the tally actually uses (for example the podium's lion), by absolute URL.
+        const used = new Set();
+        [podium, section].filter(Boolean).forEach(root => [root, ...root.querySelectorAll('*')].forEach(el => {
+            [null, '::before', '::after'].forEach(pseudo => {
+                (getComputedStyle(el, pseudo).backgroundImage.match(/url\("?([^")]+)"?\)/g) || [])
+                    .forEach(u => used.add(u.replace(/^url\("?/, '').replace(/"?\)$/, '')));
+            });
+        }));
+        const imgs = [...container.querySelectorAll('img')];
+        await Promise.all(imgs.map(async img => {
+            img.removeAttribute('loading');
+            img.removeAttribute('srcset');
+            img.src = await toDataUrl(img.src).catch(() => img.src);
+        }));
+        const bodyStyle = getComputedStyle(document.body);
+        const css = (await loadFontCss()) + '\n' + (await pageCss(used))
+            + '\n*,*::before,*::after{animation:none!important;transition:none!important}'
+            + '\n.tally-capture{box-sizing:border-box;width:' + W + 'px;padding:36px 40px 28px;color:' + bodyStyle.color
+            + ';font-family:' + bodyStyle.fontFamily + ';background:linear-gradient(165deg,#d3ecca 0%,#eaf7e5 38%,#f6fbf3 62%,#d9eed2 100%)}'
+            + '\n.tally-capture>*{margin-top:0}.tally-capture-foot{display:flex;justify-content:space-between;margin-top:18px;font:600 14px/1.3 Inter,Arial,sans-serif;color:#4b6150}'
+            + '.tally-capture-foot b{color:#0a6b25}';
+
+        // Lay it out once at desktop width to measure its height.
+        const frame = document.createElement('iframe');
+        frame.setAttribute('aria-hidden', 'true');
+        frame.style.cssText = 'position:fixed;left:-20000px;top:0;width:' + W + 'px;height:200px;border:0;visibility:hidden';
+        document.body.appendChild(frame);
+        try {
+            const doc = frame.contentDocument;
+            doc.open();
+            doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
+            doc.close();
+            const style = doc.createElement('style');
+            style.textContent = css;
+            doc.head.appendChild(style);
+            const wrap = doc.createElement('div');
+            wrap.className = 'tally-capture';
+            wrap.appendChild(doc.importNode(container, true));
+            const foot = doc.createElement('div');
+            foot.className = 'tally-capture-foot';
+            foot.innerHTML = '<span>2026 Leyte Provincial Athletic Meet · Official medal tally</span><b></b>';
+            foot.querySelector('b').textContent = location.host;
+            wrap.appendChild(foot);
+            doc.body.appendChild(wrap);
+            await doc.fonts.ready;
+            await Promise.all([...doc.images].map(img => img.decode().catch(() => {})));
+            const H = Math.ceil(wrap.getBoundingClientRect().height);
+            const inner = wrap.cloneNode(true);
+            const sheet = doc.createElement('style');
+            sheet.textContent = css;
+            inner.insertBefore(sheet, inner.firstChild);
+            const xhtml = new XMLSerializer().serializeToString(inner);
+            const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '">'
+                + '<foreignObject x="0" y="0" width="100%" height="100%">' + xhtml + '</foreignObject></svg>';
+            const img = await loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
+            if (!img) throw new Error('svg');
+            const scale = 2;
+            const canvas = document.createElement('canvas');
+            canvas.width = W * scale;
+            canvas.height = H * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.scale(scale, scale);
+            ctx.drawImage(img, 0, 0, W, H);
+            // Throws on browsers that treat the picture as unsafe (then the drawn version is used).
+            const blob = await new Promise((resolve, reject) => {
+                try { canvas.toBlob(b => (b ? resolve(b) : reject(new Error('blob'))), 'image/png'); } catch (e) { reject(e); }
+            });
+            return blob;
+        } finally {
+            frame.remove();
+        }
+    };
+    const render = () => renderPage().catch(() => renderDrawn());
 
     const fileName = () => {
         const d = new Date();
