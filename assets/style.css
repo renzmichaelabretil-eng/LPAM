@@ -1313,23 +1313,38 @@ footer{background:linear-gradient(180deg,#087d24,#055a1a);color:#fff;padding:18p
 .medal-map{max-width:1160px;margin:0 auto clamp(34px,5vw,60px);scroll-margin-top:96px}
 .medal-map .section-heading{margin-bottom:14px}
 .medal-map-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(300px,1fr);gap:clamp(16px,2.5vw,28px);align-items:start}
-.medal-map-canvas{padding:clamp(10px,2vw,22px);border:1px solid var(--line);border-radius:16px;background:linear-gradient(160deg,#eef7fb,#e3f1f5);box-shadow:0 10px 26px #1f5a2912}
+.medal-map-canvas{position:relative;padding:clamp(10px,2vw,22px);border:1px solid #cfe3ea;border-radius:20px;background:radial-gradient(120% 80% at 20% 10%,#f4fbfd 0%,#dcEEF5 55%,#c6e2ec 100%);box-shadow:0 18px 40px #1f5a2918,inset 0 1px 0 #fff;overflow:hidden}
 .medal-map-canvas svg{display:block;width:100%;height:auto;max-height:760px;overflow:visible}
-.medal-map-city path{fill:#dfe6e1;stroke:#fff;stroke-width:4}
-.medal-map-city-label{font:italic 600 38px Inter,Arial,sans-serif;fill:#8a9890;text-anchor:middle;dominant-baseline:middle;pointer-events:none}
+.medal-map-sea{opacity:.55}
+.medal-map-land{filter:drop-shadow(0 22px 26px #0f3b4a33) drop-shadow(0 2px 2px #0f3b4a26)}
+.medal-map-city path{fill:url(#medal-map-hatch);stroke:#fff;stroke-width:5;stroke-linejoin:round}
+.medal-map-city-label{font:700 24px Inter,Arial,sans-serif;fill:#7f8f86;text-anchor:middle;dominant-baseline:middle;letter-spacing:.16em;text-transform:uppercase;pointer-events:none;paint-order:stroke;stroke:#f3f6f4;stroke-width:6px}
 .medal-map-area{cursor:pointer;outline:none}
-.medal-map-area path{fill:var(--band,#087d24);fill-opacity:.78;stroke:#fff;stroke-width:5;stroke-linejoin:round;transition:fill-opacity .2s var(--ease),filter .2s var(--ease)}
-.medal-map-area:hover path,.medal-map-area:focus-visible path{fill-opacity:.95}
-.medal-map-area:focus-visible path{stroke:#12301b;stroke-width:9}
-.medal-map-area.is-selected path{fill-opacity:1;stroke:#12301b;stroke-width:9;filter:drop-shadow(0 8px 14px #0004)}
-.medal-map[data-has-selection] .medal-map-area:not(.is-selected):not(:hover) path{fill-opacity:.45}
+.medal-map-area path{fill:var(--band,#087d24);stroke:#fff;stroke-width:5;stroke-linejoin:round;transition:opacity .25s var(--ease),filter .25s var(--ease)}
+.medal-map-area path.medal-map-sheen{fill:url(#medal-map-sheen);stroke:none;pointer-events:none}
+.medal-map-area:hover path:first-child{filter:brightness(1.08) saturate(1.08)}
+.medal-map-area:focus-visible path:first-child{stroke:#12301b;stroke-width:9}
+.medal-map-area.is-selected path:first-child{stroke:#fff;stroke-width:12;filter:brightness(1.06) drop-shadow(0 10px 16px #0005)}
+.medal-map[data-has-selection] .medal-map-area:not(.is-selected):not(:hover){opacity:.55}
+.medal-map-area{transition:opacity .25s var(--ease)}
+.medal-map-compass circle{fill:#ffffffb3;stroke:#9cc3cf;stroke-width:3}
+.medal-map-compass path{fill:#b9d3db}
+.medal-map-compass path.north{fill:#12301b}
+.medal-map-compass text{font:800 34px Inter,Arial,sans-serif;fill:#12301b;text-anchor:middle;dominant-baseline:central}
+.medal-map-legend rect:first-child{fill:#ffffffd9;stroke:#cfe3ea;stroke-width:3;filter:drop-shadow(0 8px 14px #0f3b4a1f)}
+.medal-map-legend text{font:700 26px Inter,Arial,sans-serif;fill:#3c5245;dominant-baseline:central}
+.medal-map-legend .medal-map-legend-title{font:800 26px Inter,Arial,sans-serif;fill:#12301b;letter-spacing:.14em}
+.medal-map-legend-dot.gold{fill:#e0a800}.medal-map-legend-dot.silver{fill:#8d9aa1}.medal-map-legend-dot.bronze{fill:#b8692f}
+.medal-map-legend-city{fill:url(#medal-map-hatch);stroke:#c9d3cc;stroke-width:2}
 .medal-map-badge{pointer-events:none}
-.medal-map-badge circle{fill:#fff;stroke:#12301b;stroke-width:7}
-.medal-map-badge.gold circle{fill:#ffd95a;stroke:#b67a00}
-.medal-map-badge.silver circle{fill:#eef3f5;stroke:#7d8b92}
-.medal-map-badge.bronze circle{fill:#f0b07a;stroke:#9a5420}
-.medal-map-badge text{font:800 72px 'Barlow Condensed',Impact,sans-serif;fill:#12301b;text-anchor:middle;dominant-baseline:middle}
-.medal-map-badge .medal-map-badge-name{font:800 46px Inter,Arial,sans-serif;fill:#fff;paint-order:stroke;stroke:#12301bcc;stroke-width:12px;stroke-linejoin:round;letter-spacing:.04em}
+.medal-map-pill{fill:#fff;stroke:var(--band,#087d24);stroke-width:4;filter:drop-shadow(0 6px 10px #0f3b4a40)}
+.medal-map-rank{fill:#12301b}
+.medal-map-badge.gold .medal-map-rank{fill:#e0a800}
+.medal-map-badge.silver .medal-map-rank{fill:#8d9aa1}
+.medal-map-badge.bronze .medal-map-rank{fill:#b8692f}
+.medal-map-badge text{text-anchor:middle;dominant-baseline:central}
+.medal-map-badge .medal-map-rank-number{font:800 30px Inter,Arial,sans-serif;fill:#fff}
+.medal-map-badge .medal-map-badge-name{font:800 30px Inter,Arial,sans-serif;fill:#12301b;letter-spacing:.06em}
 .medal-map-detail{display:grid;gap:14px;position:sticky;top:96px}
 .medal-map-card{padding:20px;border:1px solid var(--line);border-top:6px solid var(--band,#087d24);border-radius:16px;background:#fff;box-shadow:0 10px 26px #1f5a2912}
 .medal-map-card-head{display:flex;align-items:center;gap:14px}
