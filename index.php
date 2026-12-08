@@ -35,7 +35,7 @@ page_head('Home', 'home');
         <?php endforeach; ?>
     </ul>
 </section>
-<audio id="meet-soundtrack" src="<?= app_url('assets/provincial-meet-ost.mp3') ?>" preload="none"></audio>
+<audio id="meet-soundtrack" src="<?= app_url('assets/provincial-meet-ost-128k.mp3') ?>" preload="metadata"></audio>
 <button class="soundtrack-toggle" type="button" data-soundtrack-toggle aria-controls="meet-soundtrack" aria-label="Play official meet soundtrack" title="Play official meet soundtrack" hidden>
     <span class="soundtrack-disc"><img src="<?= app_url('assets/soundtrack-eagle.webp') ?>" width="40" height="40" alt=""></span>
 </button>

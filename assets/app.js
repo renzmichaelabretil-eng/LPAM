@@ -30,11 +30,29 @@ if (soundtrackButton) {
         soundtrackButton.setAttribute('aria-label', label);
         soundtrackButton.title = label;
     };
-    const playSoundtrack = () => soundtrack.play().catch(updateSoundtrackButton);
-    ['playing', 'pause', 'ended', 'error'].forEach(event => soundtrack.addEventListener(event, updateSoundtrackButton));
+    const setLoading = loading => soundtrackButton.classList.toggle('is-loading', loading);
+    let userPaused = false;
+    // Browsers block sound until the visitor interacts with the page, so if autoplay is refused,
+    // start the soundtrack on the first tap, click, or key press anywhere on the page.
+    const unlockEvents = ['pointerdown', 'keydown', 'touchstart'];
+    const startOnInteraction = event => {
+        unlockEvents.forEach(name => document.removeEventListener(name, startOnInteraction, true));
+        if (userPaused || soundtrackButton.contains(event.target)) return;
+        playSoundtrack();
+    };
+    const playSoundtrack = () => {
+        setLoading(soundtrack.readyState < 3);
+        return soundtrack.play().catch(() => {
+            setLoading(false);
+            updateSoundtrackButton();
+            if (!userPaused) unlockEvents.forEach(name => document.addEventListener(name, startOnInteraction, { capture: true, passive: true }));
+        });
+    };
+    ['playing', 'pause', 'ended', 'error'].forEach(event => soundtrack.addEventListener(event, () => { setLoading(false); updateSoundtrackButton(); }));
+    soundtrack.addEventListener('waiting', () => { if (!soundtrack.paused) setLoading(true); });
     soundtrackButton.addEventListener('click', () => {
-        if (soundtrack.paused || soundtrack.ended) playSoundtrack();
-        else soundtrack.pause();
+        if (soundtrack.paused || soundtrack.ended) { userPaused = false; playSoundtrack(); }
+        else { userPaused = true; soundtrack.pause(); }
     });
     soundtrackButton.hidden = false;
     playSoundtrack();
@@ -463,4 +481,66 @@ document.querySelectorAll('[data-admin-menu]').forEach(menu => {
     button.addEventListener('click', event => { event.stopPropagation(); setOpen(!menu.classList.contains('is-open')); });
     document.addEventListener('click', event => { if (!menu.contains(event.target)) setOpen(false); });
     document.addEventListener('keydown', event => { if (event.key === 'Escape' && menu.classList.contains('is-open')) { setOpen(false); button.focus(); } });
+});
+
+// Results page: search, division and status filters, and paging.
+document.querySelectorAll('[data-results-browser]').forEach(browser => {
+    const cards = [...browser.querySelectorAll('.result-card')];
+    const search = browser.querySelector('[data-results-search]');
+    const count = browser.querySelector('[data-results-count]');
+    const empty = browser.querySelector('[data-results-empty]');
+    const pages = browser.querySelector('[data-results-pages]');
+    const pageSize = parseInt(browser.dataset.pageSize, 10) || 12;
+    const text = new Map(cards.map(card => [card, card.textContent.replace(/\s+/g, ' ').toLowerCase()]));
+    let division = '', state = '', page = 1;
+
+    const render = (scroll = false) => {
+        const terms = (search?.value || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const matched = cards.filter(card => (!division || card.dataset.division === division)
+            && (!state || card.dataset.state === state)
+            && terms.every(term => text.get(card).includes(term)));
+        const total = Math.max(1, Math.ceil(matched.length / pageSize));
+        page = Math.min(page, total);
+        const start = (page - 1) * pageSize;
+        const visible = new Set(matched.slice(start, start + pageSize));
+        cards.forEach(card => { card.hidden = !visible.has(card); });
+        if (count) count.textContent = matched.length === cards.length
+            ? `${cards.length} event${cards.length === 1 ? '' : 's'}`
+            : `${matched.length} of ${cards.length} events`;
+        if (empty && cards.length) empty.hidden = matched.length > 0;
+        pages.replaceChildren();
+        pages.hidden = total <= 1;
+        if (total > 1) {
+            const add = (label, target, opts = {}) => {
+                const button = document.createElement('button');
+                button.type = 'button'; button.textContent = label;
+                button.disabled = !!opts.disabled; button.classList.toggle('active', !!opts.active);
+                if (opts.active) button.setAttribute('aria-current', 'page');
+                if (opts.aria) button.setAttribute('aria-label', opts.aria);
+                button.addEventListener('click', () => { page = target; render(true); });
+                pages.append(button);
+            };
+            const gap = () => { const s = document.createElement('span'); s.className = 'pagination-gap'; s.textContent = '…'; pages.append(s); };
+            add('‹', page - 1, { disabled: page === 1, aria: 'Previous page' });
+            const shown = [...new Set([1, page - 1, page, page + 1, total])].filter(n => n >= 1 && n <= total).sort((a, b) => a - b);
+            shown.forEach((n, i) => { if (i && n - shown[i - 1] > 1) gap(); add(String(n), n, { active: n === page }); });
+            add('›', page + 1, { disabled: page === total, aria: 'Next page' });
+        }
+        if (scroll) browser.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    const bindChips = (attr, set) => browser.querySelectorAll(`[${attr}]`).forEach(chip => chip.addEventListener('click', () => {
+        chip.parentElement.querySelectorAll(`[${attr}]`).forEach(other => {
+            other.classList.toggle('is-active', other === chip);
+            other.setAttribute('aria-pressed', String(other === chip));
+        });
+        set(chip.getAttribute(attr)); page = 1; render();
+    }));
+    bindChips('data-results-division', value => { division = value; });
+    bindChips('data-results-state', value => { state = value; });
+    search?.addEventListener('input', () => { page = 1; render(); });
+    render();
+});
+document.querySelectorAll('.results-sports').forEach(strip => {
+    const active = strip.querySelector('.is-active');
+    if (active && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = active.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2;
 });

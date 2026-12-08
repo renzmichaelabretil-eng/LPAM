@@ -153,7 +153,7 @@ function sport_icon(string $name, string $emoji = '', int $size = 24): string
 function medal_icon(string $type, int $size = 22): string
 {
     $type = in_array($type, ['gold', 'silver', 'bronze'], true) ? $type : 'gold';
-    $src = app_url('assets/medal-' . $type . '.png');
+    $src = app_url('assets/medal-' . $type . '.webp');
     return '<img class="medal-ic medal-ic-' . $type . '" src="' . htmlspecialchars($src, ENT_QUOTES, 'UTF-8')
         . '" width="' . $size . '" height="' . $size . '" alt="" aria-hidden="true" loading="lazy">';
 }
