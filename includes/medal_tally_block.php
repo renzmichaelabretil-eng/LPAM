@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/official_tally.php';
 /**
  * Podium and official medal table, shown on the homepage and the Medal Tracker page.
  * $pageUrl is where the Overall / Elementary / Secondary links point.
@@ -8,9 +9,11 @@ function render_medal_tally(string $pageUrl, string $title = 'Medal Tracker', st
     $levelKey = strtolower((string)filter_input(INPUT_GET, 'level'));
     $levelKey = array_key_exists($levelKey, MEDAL_TALLY_LEVELS) ? $levelKey : '';
     $levelLabel = MEDAL_TALLY_LEVELS[$levelKey];
-    $podium = medal_standings();
-    $leaders = $levelKey ? medal_standings(null, $levelLabel) : $podium;
-    $tallyUpdatedAt = medal_tally_updated_at();
+    // The certified final standing replaces the computed tally once it is set.
+    $official = official_medal_standings(null);
+    $podium = $official ?? medal_standings();
+    $leaders = $levelKey ? ($official ? official_medal_standings($levelLabel) : medal_standings(null, $levelLabel)) : $podium;
+    $tallyUpdatedAt = $official ? null : medal_tally_updated_at();
     $hasMedals = array_sum(array_map(fn($team) => (int)$team['gold'] + (int)$team['silver'] + (int)$team['bronze'], $podium)) > 0;
 ?>
 <section class="tracker-podium" aria-labelledby="medal-tracker-title">
@@ -47,7 +50,7 @@ function render_medal_tally(string $pageUrl, string $title = 'Medal Tracker', st
 <?php foreach (MEDAL_TALLY_LEVELS as $key => $label): ?><a class="filter<?= $key === $levelKey ? ' selected' : '' ?>" href="<?= htmlspecialchars($pageUrl . ($key ? '?level=' . $key : '') . '#medal-table') ?>"<?= $key === $levelKey ? ' aria-current="page"' : '' ?>><?= $label ?></a><?php endforeach; ?>
 </nav>
 <div class="section-heading">
-<div><h2 class="section-title"><?= $levelKey ? $levelLabel . ' Medal Table' : 'Official Medal Table' ?></h2><p class="tally-note"><?= $levelKey ? $levelLabel . ' events only · ' : '' ?>Ranked by Gold, then Silver, then Bronze · Final / verified events only<?= $tallyUpdatedAt ? ' · Updated ' . htmlspecialchars(date('M j, g:i A', strtotime($tallyUpdatedAt))) : '' ?></p></div>
+<div><h2 class="section-title"><?= $levelKey ? $levelLabel . ' Medal Table' : 'Official Medal Table' ?></h2><p class="tally-note"><?= $levelKey ? $levelLabel . ' events only · ' : '' ?>Ranked by Gold, then Silver, then Bronze · <?= $official ? htmlspecialchars(OFFICIAL_FINAL_TALLY_NOTE) : 'Final / verified events only' ?><?= $tallyUpdatedAt ? ' · Updated ' . htmlspecialchars(date('M j, g:i A', strtotime($tallyUpdatedAt))) : '' ?></p></div>
 <div class="tally-actions">
 <?php if ($leaders): ?>
 <span class="tally-share" data-tally-share

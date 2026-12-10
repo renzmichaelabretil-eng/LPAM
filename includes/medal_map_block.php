@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/official_tally.php';
 /**
  * Map of the Schools Division of Leyte, with each Area's rank and medals.
  * Follows the same Overall / Elementary / Secondary choice as the medal table (?level=).
@@ -27,9 +28,10 @@ function render_medal_map(): void
     $levelLabel = MEDAL_TALLY_LEVELS[$levelKey];
     $shapes = require __DIR__ . '/leyte_map_shapes.php';
 
-    // Rank each Area the same way as the medal table: the order medal_standings() returns.
+    // Rank each Area the same way as the medal table: the official standing when set, else medal_standings().
+    $level = $levelKey ? $levelLabel : null;
     $areas = [];
-    foreach (medal_standings(null, $levelKey ? $levelLabel : null) as $i => $team) {
+    foreach (official_medal_standings($level) ?? medal_standings(null, $level) as $i => $team) {
         $key = area_brand_key($team['team']);
         if (!isset($shapes[$key], MEDAL_MAP_MUNICIPALITIES[$key]) || isset($areas[$key])) continue;
         $gold = (int)$team['gold']; $silver = (int)$team['silver']; $bronze = (int)$team['bronze'];
